@@ -1,0 +1,10 @@
+# Rootless podman storage paths, pinned explicitly.
+# podman 6.0 stopped auto-overriding /etc/containers/storage.conf's root-owned
+# graphroot for rootless users (regression seen on the 5.8.3 -> 6.0.1 upgrade,
+# 2026-08-02: every rootless command failed with "permission denied" on
+# /var/lib/containers/storage). Managing the per-user config makes rootless
+# storage resolution independent of the system file and podman's defaults.
+[storage]
+driver = "overlay"
+runroot = "/run/user/{{ .chezmoi.uid }}/containers"
+graphroot = "{{ .chezmoi.homeDir }}/.local/share/containers/storage"
