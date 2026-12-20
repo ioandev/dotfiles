@@ -1,0 +1,32 @@
+#!/bin/sh
+# ventoygui: start Ventoy's GUI with temporary X access for root.
+#
+# Why this exists: VentoyGUI relaunches itself as root through pkexec and forces GTK
+# onto X11. Under niri, Xwayland (xwayland-satellite) only admits SI:localuser:$USER,
+# so the root process can't open the display and exits silently after the password
+# prompt. Ventoy never calls xhost itself (unlike gparted's launcher), so grant root
+# here for the length of the run.
+#
+# This shadows /usr/bin/ventoygui because ~/.local/bin is earlier in PATH, which also
+# covers the launcher's ventoy.desktop (Exec=ventoygui). The real launcher exec's
+# pkexec and blocks until the window closes, so revoking afterwards is safe.
+
+for real in /usr/bin/ventoygui /usr/local/bin/ventoygui; do
+    [ -x "$real" ] && break
+done
+
+if [ -z "$DISPLAY" ] || ! command -v xhost >/dev/null 2>&1; then
+    exec "$real" "$@"
+fi
+
+# Only revoke what we added: leave an existing grant (e.g. a running gparted) alone.
+granted=0
+if ! xhost | grep -qi 'SI:localuser:root$'; then
+    xhost +SI:localuser:root >/dev/null && granted=1
+fi
+
+"$real" "$@"
+status=$?
+
+[ "$granted" = 1 ] && xhost -SI:localuser:root >/dev/null
+exit "$status"

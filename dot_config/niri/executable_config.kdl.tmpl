@@ -78,7 +78,7 @@ layer-rule {
     place-within-backdrop true
 }
 
-spawn-at-startup "/usr/bin/mate-polkit"
+spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
 //spawn-at-startup "pikabar"
 // hypridle (idle daemon: screen-off / lock / suspend) — only auto-enable it on
 // real machines. Guest VMs skip it; run_once_disable-hypridle-if-enabled.sh.tmpl
@@ -199,6 +199,7 @@ binds {
 
     Mod+Shift+Q { spawn "wlogout"; }
     Mod+Q { spawn "/home/nordic/.config/niri/scripts/close-confirmation.sh"; }
+    Mod+N { spawn "/home/nordic/.config/niri/scripts/rename-workspace.sh"; }
     //Mod+Insert { spawn "/home/nordic/.config/niri/scripts/focus-today-and-or-toggle-today-dashboard.sh"; }
 {{ if ne .profile "guest" }}
     // Escape from VM guest (Boxes inhibits shortcuts while focused): fires despite

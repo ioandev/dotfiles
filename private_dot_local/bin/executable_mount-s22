@@ -1,0 +1,80 @@
+#!/bin/sh
+# mount-s22: mount the Galaxy S22 over MTP at ~/mnt/s22 as a real filesystem.
+#
+# Why this exists: gvfs exposes the phone as mtp://SAMSUNG_..., a URI that only
+# resolves inside GIO-aware apps (Nautilus, Dolphin). FreeFileSync opens paths with
+# plain POSIX calls, so to it the phone does not exist. aft-mtp-mount puts the same
+# device behind a FUSE mount that any program can walk.
+#
+# The phone must be unlocked with USB mode set to "File transfer".
+#
+# Usage:
+#   mount-s22          mount at ~/mnt/s22
+#   mount-s22 -u       unmount
+#   mount-s22 -h       this message
+
+set -e
+
+MOUNT_POINT="${MOUNT_POINT:-$HOME/mnt/s22}"
+
+usage() {
+  cat <<EOF
+Usage:
+  mount-s22          mount the phone at $MOUNT_POINT
+  mount-s22 -u       unmount
+  mount-s22 -h       this message
+
+Override the location with MOUNT_POINT=/some/path mount-s22.
+EOF
+}
+
+case "$1" in
+  -u|--unmount)
+    if mountpoint -q "$MOUNT_POINT"; then
+      fusermount3 -u "$MOUNT_POINT"
+      echo "Unmounted $MOUNT_POINT"
+    else
+      echo "$MOUNT_POINT is not mounted"
+    fi
+    exit 0
+    ;;
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 1 ;;
+esac
+
+if ! command -v aft-mtp-mount >/dev/null 2>&1; then
+  echo "aft-mtp-mount not found. Install it with: sudo pacman -S android-file-transfer" >&2
+  exit 1
+fi
+
+if mountpoint -q "$MOUNT_POINT"; then
+  echo "Already mounted at $MOUNT_POINT"
+  exit 0
+fi
+
+# A device speaks MTP to exactly one client at a time, and gvfs grabs it the moment
+# the cable goes in. Without this, aft-mtp-mount fails with the device busy.
+for uri in $(gio mount -li 2>/dev/null | sed -n 's/^ *activation_root=\(mtp:.*\)$/\1/p'); do
+  gio mount -u "$uri" >/dev/null 2>&1 || true
+done
+
+mkdir -p "$MOUNT_POINT"
+aft-mtp-mount "$MOUNT_POINT"
+
+# aft-mtp-mount forks into the background; give FUSE a moment to register the mount
+# before claiming success, otherwise a scripted `cp` right after this races it.
+i=0
+while [ $i -lt 20 ]; do
+  if mountpoint -q "$MOUNT_POINT"; then
+    echo "Mounted at $MOUNT_POINT"
+    echo "Point FreeFileSync at $MOUNT_POINT/Internal storage/"
+    exit 0
+  fi
+  sleep 0.25
+  i=$((i + 1))
+done
+
+echo "aft-mtp-mount returned but $MOUNT_POINT is not a mount point." >&2
+echo "Check the phone is unlocked and set to File transfer mode." >&2
+exit 1
