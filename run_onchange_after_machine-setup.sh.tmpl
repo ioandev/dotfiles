@@ -1,0 +1,144 @@
+#!/bin/bash
+
+# The one script that sets this machine up, driven by .chezmoidata/machine.yaml
+# (profile "{{ .profile }}"):
+#
+#   1. bootstrap recipes   (system update, podman)
+#   2. packages            (everything in the profile's groups, in one go)
+#   3. recipes             (recipes/<name>.sh, in manifest order)
+#
+# chezmoi re-runs it whenever the resolved manifest or a recipe file changes.
+# Each recipe still runs only once per version of its file: the hash of the last
+# successful run is kept in ~/.local/state/chezmoi-recipes/<name>. Delete that
+# file to make a recipe run again. Preview everything: ./check-packages.sh [profile]
+
+set -e
+
+. /etc/os-release 2>/dev/null || true
+
+export CHEZMOI_SOURCE_DIR={{ .chezmoi.sourceDir | quote }}
+RECIPES="$CHEZMOI_SOURCE_DIR/recipes"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi-recipes"
+
+BOOTSTRAP=() RECIPE_LIST=() ARCH=() AUR=() APT=()
+while IFS='|' read -r _ _ kind name; do
+    case "$kind" in
+        bootstrap) BOOTSTRAP+=("$name") ;;
+        recipe)    RECIPE_LIST+=("$name") ;;
+        arch)      ARCH+=("$name") ;;
+        aur)       AUR+=("$name") ;;
+        apt)       APT+=("$name") ;;
+    esac
+done <<'MANIFEST'
+{{ template "machine-manifest" (dict "data" . "all" false) -}}
+MANIFEST
+
+# Recipe versions - here only so that editing a recipe changes this script:
+{{- range splitList "\n" (includeTemplate "machine-manifest" (dict "data" . "all" false)) }}
+{{-   $f := splitList "|" . }}
+{{-   if and (eq (len $f) 4) (has (index $f 2) (list "bootstrap" "recipe")) }}
+#   {{ index $f 3 }} {{ include (printf "recipes/%s.sh" (index $f 3)) | sha256sum }}
+{{-   end }}
+{{- end }}
+
+hash_of() { sha256sum < "$1" | cut -d' ' -f1; }
+
+# First run on a machine: take over from chezmoi's own run_once bookkeeping, so
+# recipes that already ran as run_once_ scripts (same content) do not run again.
+# chezmoi holds a lock on its state file while applying, hence the copy.
+if [[ ! -d "$STATE" ]]; then
+    ran=""
+    db="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoistate.boltdb"
+    if [[ -f "$db" ]]; then
+        copy=$(mktemp)
+        cp "$db" "$copy"
+        if ! dump=$("${CHEZMOI_EXECUTABLE:-chezmoi}" --persistent-state "$copy" state dump --format=json); then
+            rm -f "$copy"
+            echo "machine-setup: could not read chezmoi's state to see which recipes already ran." >&2
+            echo "Refusing to guess (that would re-run every recipe). Fix the error above and apply again." >&2
+            exit 1
+        fi
+        rm -f "$copy"
+        ran=$(grep -oE '[0-9a-f]{64}' <<<"$dump" | sort -u || true)
+    fi
+    mkdir -p "$STATE"
+    for name in "${BOOTSTRAP[@]}" "${RECIPE_LIST[@]}"; do
+        h=$(hash_of "$RECIPES/$name.sh")
+        if grep -qxF "$h" <<<"$ran"; then
+            echo "$h" > "$STATE/$name"
+        fi
+    done
+fi
+
+run_recipe() {
+    local name=$1 file="$RECIPES/$1.sh" h
+    h=$(hash_of "$file")
+    [[ -f "$STATE/$name" && "$(<"$STATE/$name")" == "$h" ]] && return 0
+    echo ""
+    echo "==> recipe: $name"
+    if ! "$file"; then
+        echo "machine-setup: recipe '$name' failed; it will be retried on the next chezmoi apply." >&2
+        exit 1
+    fi
+    echo "$h" > "$STATE/$name"
+}
+
+# install_all <label> <command...> -- <packages...>
+# One transaction for the whole list; if that fails, retry one package at a time
+# so a single bad name does not block the rest, and remember what is left.
+failed=()
+install_all() {
+    local label=$1; shift
+    local -a cmd=()
+    while [[ "$1" != "--" ]]; do cmd+=("$1"); shift; done
+    shift
+    (( $# )) || return 0
+    echo ""
+    echo "==> installing $# $label packages"
+    "${cmd[@]}" "$@" && return 0
+    echo "Batch install failed; retrying one package at a time..." >&2
+    local pkg
+    for pkg in "$@"; do
+        "${cmd[@]}" "$pkg" || failed+=("$label: $pkg")
+    done
+}
+
+for name in "${BOOTSTRAP[@]}"; do run_recipe "$name"; done
+
+if [[ "$ID" == "manjaro" ]] || [[ "$ID_LIKE" == *"arch"* ]]; then
+    # Keep only what is not satisfied yet. pacman -T also honours "provides" (vlc-git
+    # counts as vlc), and a run with nothing to do then needs no sudo at all.
+    (( ${#ARCH[@]} )) && mapfile -t ARCH < <(pacman -T "${ARCH[@]}" || true)
+    (( ${#AUR[@]} )) && mapfile -t AUR < <(pacman -T "${AUR[@]}" || true)
+    install_all pacman sudo pacman -S --noconfirm --needed -- "${ARCH[@]}"
+    if command -v yay >/dev/null 2>&1; then
+        install_all AUR yay -S --noconfirm --needed -- "${AUR[@]}"
+    elif command -v paru >/dev/null 2>&1; then
+        install_all AUR paru -S --noconfirm --needed -- "${AUR[@]}"
+    elif command -v pamac >/dev/null 2>&1; then
+        install_all AUR pamac install --no-confirm -- "${AUR[@]}"
+    else
+        for pkg in "${AUR[@]}"; do failed+=("AUR (no yay/paru/pamac): $pkg"); done
+    fi
+elif command -v apt >/dev/null 2>&1; then
+    (( ${#APT[@]} )) && mapfile -t APT < <(for pkg in "${APT[@]}"; do dpkg -s "$pkg" >/dev/null 2>&1 || echo "$pkg"; done)
+    (( ${#APT[@]} )) && sudo apt update
+    install_all apt sudo apt install -y -- "${APT[@]}"
+else
+    echo "machine-setup: no pacman or apt here - no packages installed." >&2
+    echo "Add this system's package manager to .chezmoidata/machine.yaml and this script." >&2
+fi
+
+if (( ${#failed[@]} )); then
+    echo "" >&2
+    echo "These packages could not be installed:" >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    echo "Fix the name in .chezmoidata/machine.yaml (or drop the manager it is not" >&2
+    echo "packaged for), then run chezmoi apply again. Recipes were not run." >&2
+    exit 1
+fi
+
+for name in "${RECIPE_LIST[@]}"; do run_recipe "$name"; done
+
+echo ""
+echo "Machine setup complete."

@@ -21,9 +21,11 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply ioandev/dotfiles
 This will:
 
 1. Generate `~/.config/chezmoi/chezmoi.toml` from `.chezmoi.toml.tmpl` (VS Code diff/merge tooling — no manual setup needed). You'll be asked for a **machine profile** — `full` or `guest`. See [Machine profiles](#machine-profiles) below to choose the right one, preset it non-interactively, or change it later.
-2. Run the `run_once_before_*` scripts first: full system update, then podman install. Expect sudo prompts.
-3. Apply all dotfiles (`~/.config/niri`, `~/.config/noctalia`, `~/.local/state/noctalia/settings.toml`, `~/.config/hypr`, `~/.zshrc`, etc.).
-4. Run every `run_once_install-*.sh` script — this installs the full application set (browsers, dev tools, VMs, etc.) and takes a while on first run.
+2. Apply all dotfiles (`~/.config/niri`, `~/.config/noctalia`, `~/.local/state/noctalia/settings.toml`, `~/.config/hypr`, `~/.zshrc`, etc.).
+3. Run the one setup script, `run_onchange_after_machine-setup.sh.tmpl`, which works through `.chezmoidata/machine.yaml` for the profile: system update and podman first, then every plain package in one go, then the **recipes** (`recipes/<name>.sh`) for installs that need more than a package — browsers from the AUR, the Noctalia build, services, crons. Expect sudo prompts; takes a while on first run.
+
+
+To see exactly what a machine gets — before or after installing — run `./check-packages.sh` from the source directory (`./check-packages.sh guest` previews another profile).
 
 Some templates are hostname-aware (`dot_config/niri/scripts/screens.yml.tmpl` matches hostnames `pikaoslenovo` / `pikaos`, with a fallback). Set your hostname before running `chezmoi apply` if you want a machine-specific config picked up:
 
@@ -59,10 +61,18 @@ Omit `--promptChoice` to be asked interactively (the plain command in [step 2](#
 | Area | `full` | `guest` |
 |---|---|---|
 | Noctalia color scheme (`private_dot_local/private_state/noctalia/settings.toml.tmpl`) | Ayu (v5 builtin) | Ember Red (custom palette) |
-| SPICE clipboard stack (`run_once_install-spice-guest-tools`) | — | installed |
+| SPICE clipboard stack (`recipes/spice-guest-tools.sh`) | — | installed |
 | niri `spice-vdagent` autostart (`dot_config/niri/…config.kdl.tmpl`) | — | yes |
-| hypridle | left as-is | disabled (`run_once_disable-hypridle-if-enabled`) |
-| Host-only apps — Android Studio, Steam, OBS, Ollama, ROCm, printer, Discord, EasyEffects, CoolerControl, lm-sensors, Tor Browser, GNOME Boxes, virt-manager, screencast-portal (`.chezmoiignore`) | installed | skipped |
+| hypridle | left as-is | disabled (`recipes/disable-hypridle-if-enabled.sh`) |
+| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `dev`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos` | `core`, `dev`, `desktop`, `vm-guest` |
+
+### What gets installed, and adding a machine type
+
+`.chezmoidata/machine.yaml` is the one place that decides it. A **profile** is a list of **groups**; a group has `packages` (installed together), `recipes` (scripts in `recipes/` for anything needing more than a package) and `files`. There are no `run_once_` scripts: one script, `run_onchange_after_machine-setup.sh.tmpl`, installs the packages and runs the recipes of the profile's groups. A recipe runs once, and again only when its file changes (the hash of its last successful run is kept in `~/.local/state/chezmoi-recipes/<name>`). Files of groups a profile doesn't enable are ignored through a generated block in `.chezmoiignore`.
+
+- **Add an app:** add its package name to a group in `machine.yaml`. Only if it needs extra steps, write `recipes/<app>.sh` and list `<app>` under that group's `recipes:`.
+- **Add a machine type:** add a line under `profiles:` naming the groups it wants, and add the name to the `promptChoiceOnce` list in `.chezmoi.toml.tmpl`.
+- **Check:** `./check-packages.sh [profile]` prints the resolved groups, packages (installed or missing here), recipes (already ran or still to run here) and files.
 
 ### Change the profile later
 
@@ -82,7 +92,7 @@ Preview what a switch would touch before committing to it with `chezmoi diff`.
 
 ## 3. First-time niri setup
 
-The run_once scripts install supporting pieces (xwayland-satellite, screencast portal, dolphin) and Noctalia itself, but **niri and the rest of the session bits are not installed by any script**. On Manjaro:
+The packages and recipes in `machine.yaml` install supporting pieces (xwayland-satellite, screencast portal, dolphin) and Noctalia itself, but **niri and the rest of the session bits are not installed by any script**. On Manjaro:
 
 ```bash
 sudo pacman -S --needed niri swww gammastep \
@@ -90,7 +100,7 @@ sudo pacman -S --needed niri swww gammastep \
     hypridle hyprlock
 ```
 
-Noctalia itself **is** scripted — `run_once_install-noctalia.sh` does the whole thing:
+Noctalia itself **is** scripted — `recipes/noctalia.sh` does the whole thing:
 
 - Picks a repos root: `/repos` if it exists, else `~/Documents/repos` (override with `NOCTALIA_REPOS_ROOT`).
   Checkouts land in `<root>/_external/`.
@@ -113,7 +123,7 @@ What each is for (all referenced by `~/.config/niri/config.kdl`):
 | `niri` | The compositor itself |
 | `noctalia` (v5, built from source — see above) | Bar, launcher (`Mod+Space`), control center (`Mod+S`), volume/brightness OSD, lock trigger |
 | `swww` | Wallpaper daemon (placed in backdrop) |
-| `polkit-gnome` (`run_once_install-polkit-gnome.sh`) | Polkit auth agent, spawned at startup — needed for password prompts, e.g. ejecting fstab-mounted drives |
+| `polkit-gnome` (`desktop` group in `machine.yaml`) | Polkit auth agent, spawned at startup — needed for password prompts, e.g. ejecting fstab-mounted drives |
 | `hypridle` / `hyprlock` | Idle daemon + lock screen (configs in `~/.config/hypr/`) |
 | `gammastep` | Night-light (`gammastep-indicator` at startup) |
 | `grim`, `slurp`, `swappy`, `wl-clipboard` | Screenshot keybinds (`Mod+Shift+S`, `Mod+Print`) |
@@ -138,7 +148,7 @@ If this machine is a VM guest (GNOME Boxes / SPICE) — i.e. you picked the `gue
 sudo pacman -S niri kitty        # kitty or terminal you want
 ```
 
-The clipboard stack (spice-vdagent, xwayland-satellite, wl-clipboard, xclip, clipnotify + the `spice-vdagentd` service) is installed automatically by `run_once_install-spice-guest-tools.sh.tmpl` — it only runs on the `guest` profile. The niri config (guest profile) autostarts `spice-vdagent` and `clipboard-bridge.sh`, giving clipboard sync in both directions.
+The clipboard stack (spice-vdagent, xwayland-satellite, wl-clipboard, xclip, clipnotify + the `spice-vdagentd` service) is installed automatically by `recipes/spice-guest-tools.sh` (`vm-guest` group) — it only runs on the `guest` profile. The niri config (guest profile) autostarts `spice-vdagent` and `clipboard-bridge.sh`, giving clipboard sync in both directions.
 
 The `guest` profile automatically adds this to `~/.config/niri/config.kdl` (don't add it by hand — the file is chezmoi-managed and hand edits get overwritten on apply):
 
@@ -192,8 +202,8 @@ noctalia msg --help                    # full verb list
 ## 4. Post-install checks
 
 - `chezmoi doctor` — sanity check.
-- Run `chezmoi apply` again if any run_once script failed mid-way (state is per-script; completed ones won't re-run).
-- To force all run_once scripts to re-run: `chezmoi state delete-bucket --bucket=scriptState`.
+- Run `chezmoi apply` again if a recipe failed mid-way (state is per-recipe; completed ones won't re-run).
+- To force one recipe to re-run: `rm ~/.local/state/chezmoi-recipes/<name>` and apply. Do not delete the whole folder: an empty one makes every recipe run again.
 
 ## Known issues
 

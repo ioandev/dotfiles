@@ -1,4 +1,3 @@
-{{ if eq .profile "guest" -}}
 #!/bin/bash
 
 set -e
@@ -22,4 +21,3 @@ fi
 sudo systemctl enable --now spice-vdagentd
 
 echo "SPICE guest tools installed."
-{{ end -}}

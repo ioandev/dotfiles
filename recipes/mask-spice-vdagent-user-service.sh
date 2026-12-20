@@ -1,4 +1,3 @@
-{{ if eq .profile "guest" -}}
 #!/bin/bash
 set -e
 
@@ -23,4 +22,3 @@ if [ "$(systemctl --user is-enabled spice-vdagent.service 2>/dev/null || true)" 
 else
     echo "User spice-vdagent.service already masked; nothing to do."
 fi
-{{- end }}

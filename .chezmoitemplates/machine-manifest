@@ -1,0 +1,55 @@
+{{- /*
+  Flattens .chezmoidata/machine.yaml into one line per item:
+
+      on|off | group | bootstrap|arch|aur|apt|recipe|file | name
+
+  "on" = the group is enabled for this machine's profile. Call with
+  (dict "data" . "all" true) for every group, or "all" false for enabled ones only.
+  Enabled groups come first, in the order the profile lists them; that is the order
+  recipes run in. Used by .chezmoiignore, the machine-setup script and check-packages.sh.
+*/ -}}
+{{- $d := .data -}}
+{{- $all := .all -}}
+{{- if not (hasKey $d.profiles $d.profile) -}}
+{{-   fail (printf "profile %q is not defined under profiles: in .chezmoidata/machine.yaml" $d.profile) -}}
+{{- end -}}
+{{- $enabled := index $d.profiles $d.profile -}}
+{{- range $enabled -}}
+{{-   if not (hasKey $d.groups .) -}}
+{{-     fail (printf "profile %q enables group %q, which is not defined in .chezmoidata/machine.yaml" $d.profile .) -}}
+{{-   end -}}
+{{- end -}}
+{{- $order := $enabled -}}
+{{- range $name := keys $d.groups | sortAlpha -}}
+{{-   if not (has $name $enabled) -}}{{- $order = append $order $name -}}{{- end -}}
+{{- end -}}
+{{- range $name := $order -}}
+{{-   $g := index $d.groups $name -}}
+{{-   $on := has $name $enabled -}}
+{{-   if or $on $all -}}
+{{-     $state := ternary "on" "off" $on -}}
+{{-     range (get $g "bootstrap" | default list) -}}
+{{-       printf "%s|%s|bootstrap|%s\n" $state $name . -}}
+{{-     end -}}
+{{-     range $p := (get $g "packages" | default list) -}}
+{{-       if kindIs "string" $p -}}
+{{-         printf "%s|%s|arch|%s\n%s|%s|apt|%s\n" $state $name $p $state $name $p -}}
+{{-       else -}}
+{{-         range $kind, $names := $p -}}
+{{-           if not (has $kind (list "arch" "aur" "apt")) -}}
+{{-             fail (printf "group %q: unknown package manager key %q (use arch, aur or apt)" $name $kind) -}}
+{{-           end -}}
+{{-           range splitList " " $names -}}
+{{-             if . -}}{{- printf "%s|%s|%s|%s\n" $state $name $kind . -}}{{- end -}}
+{{-           end -}}
+{{-         end -}}
+{{-       end -}}
+{{-     end -}}
+{{-     range (get $g "recipes" | default list) -}}
+{{-       printf "%s|%s|recipe|%s\n" $state $name . -}}
+{{-     end -}}
+{{-     range (get $g "files" | default list) -}}
+{{-       printf "%s|%s|file|%s\n" $state $name . -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}

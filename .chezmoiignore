@@ -24,62 +24,19 @@ INVESTIGATION.md
 start-vm.sh
 vm-manjaro-kde-2.xml
 configure-timeshift.sh
+check-packages.sh
+machine-checklist.sh
+machine-checklist*.md
+# Run by run_onchange_after_machine-setup.sh.tmpl straight from the source dir.
+recipes
 
-mariadb-12.2.2-2-x86_64.pkg.tar.zst
-mariadb-12.2.2-2-x86_64.pkg.tar.zst.sig
-mariadb-clients-12.2.2-2-x86_64.pkg.tar.zst
-mariadb-clients-12.2.2-2-x86_64.pkg.tar.zst.sig
-mariadb-libs-12.2.2-2-x86_64.pkg.tar.zst
-mariadb-libs-12.2.2-2-x86_64.pkg.tar.zst.sig
 # --- Per-machine entries -------------------------------------------------------
-# Patterns here match TARGET names, not source names: a script is listed without
-# its run_once_ / run_onchange_ / before_ / after_ prefix
-# (run_once_install-foo.sh -> install-foo.sh), a file by its path under $HOME.
-# Listing the source name matches nothing. Check with `chezmoi ignored`.
-
-# Host-only: skipped on the guest VM.
-{{ if eq .profile "guest" }}
-install-android-studio.sh
-install-coolercontrol.sh
-install-discord.sh
-install-easyeffects.sh
-install-gnome-boxes.sh
-install-virt-manager.sh
-install-gnome-dark-theme.sh
-install-lm-sensors.sh
-install-obs-studio.sh
-install-ollama.sh
-configure-ollama-compose-cron.sh
-install-printer.sh
-install-rocm.sh
-install-screencast-portal.sh
-install-steam.sh
-
-# Crons that point at ~/Documents/repos, which only exists on the host.
-configure-alarm-cron.sh
-configure-transcriber-worker-compose-cron.sh
-
-# Things that need the host's USB ports: serial boards, USB sticks, the phone.
-install-arduino-ide.sh
-install-ventoy.sh
-.local/bin/ventoygui
-install-android-file-transfer.sh
-.local/bin/mount-s22
-install-freefilesync.sh
-
-# Audio editing, next to EasyEffects above.
-install-audacity.sh
-.local/share/applications/audacity.desktop
-
-# Swap sized for the host's RAM.
-configure-zram-swap.sh
-
-# The Mod+Delete "escape from the VM" script; its bind is host-only in niri's config.
-.config/niri/scripts/vm-workspace-toggle.sh
-{{ end }}
-
-# Guest-only: skipped on real machines.
-{{ if ne .profile "guest" }}
-# SPICE clipboard bridge; niri's config only starts it on the guest.
-.local/bin/clipboard-bridge.sh
-{{ end }}
+# Generated from .chezmoidata/machine.yaml: every file that belongs to a group
+# this machine's profile does not enable is ignored here. Edit that file, not
+# this block. Check the result with `chezmoi ignored` or ./check-packages.sh.
+{{- range splitList "\n" (includeTemplate "machine-manifest" (dict "data" . "all" true)) }}
+{{-   $f := splitList "|" . }}
+{{-   if and (eq (len $f) 4) (eq (index $f 0) "off") (eq (index $f 2) "file") }}
+{{ index $f 3 }}
+{{-   end }}
+{{- end }}

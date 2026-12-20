@@ -1,4 +1,3 @@
-{{ if eq .profile "guest" -}}
 #!/bin/bash
 set -e
 
@@ -25,4 +24,3 @@ if [ "$state" = "enabled" ]; then
         echo "hypridle is enabled but there is no terminal to prompt on; leaving as-is." >&2
     fi
 fi
-{{- end }}

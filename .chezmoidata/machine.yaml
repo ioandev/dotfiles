@@ -1,0 +1,228 @@
+# What each machine gets. This file is the single answer to "what will chezmoi
+# install here?" - run ./check-packages.sh [profile] to see it resolved.
+#
+# profiles: machine profile -> the groups it enables. The profile is chosen at
+#   `chezmoi init` (see .chezmoi.toml.tmpl). To add a machine type, add a line
+#   here AND its name to the promptChoiceOnce list in .chezmoi.toml.tmpl.
+#
+# groups: each group can have
+#   packages: installed in one go, and again whenever the resolved list changes.
+#               - htop                          same name on pacman and apt
+#               - {arch: github-cli, apt: gh}   per-manager names; several names
+#               - {aur: gnubg, apt: gnubg}      go in one space-separated string.
+#             Keys: arch (pacman), aur (yay/paru/pamac), apt. A manager that is
+#             left out means "not packaged there" and is skipped on that system.
+#   recipes:  scripts in recipes/<name>.sh, for installs and setup that need more
+#             than a package (services, downloads, builds, config). Listed by
+#             file name without .sh. They run in the order written here, groups
+#             in the order the profile lists them, after packages are installed.
+#   bootstrap: recipes that must run BEFORE packages are installed.
+#   files:    dotfiles that only make sense with the group, as paths under $HOME.
+#
+# Everything is run by one script, run_onchange_after_machine-setup.sh.tmpl. A
+# recipe runs once; it runs again only when its file changes. A recipe that is in
+# no group never runs (./check-packages.sh warns about those). Files of a group
+# the profile does not enable are ignored via .chezmoiignore. List each recipe
+# and file in ONE group only.
+
+profiles:
+  full:  [core, dev, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos]
+  guest: [core, dev, desktop, vm-guest]
+
+groups:
+  # Shell tools and system basics wanted everywhere.
+  core:
+    bootstrap:
+      - system-update
+      - podman
+    packages:
+      - htop
+      - zip
+      - unzip
+      - yq
+      - zellij
+      - yt-dlp
+      - {arch: github-cli, apt: gh}
+      - {arch: "python python-pip", apt: "python3 python3-pip"}
+      # A real /usr/bin/docker shim that calls podman. An `alias docker=podman` only
+      # exists in interactive shells, so installers that run `docker --version` in a
+      # script would not see it. (podman itself: the podman recipe)
+      - podman-docker
+    recipes:
+      - git-default-branch
+      - git-user
+      - set-editor-to-code
+      - bluetooth
+      - just
+      - podman-fuse-overlayfs
+      - podman-registries
+      - tailscale
+      - ufw
+      # Enables the server-20 auto-commit units; does nothing where /repos/server-20 is absent.
+      - enable-server20-autocommit
+
+  # Toolchains, CLIs and libraries for development.
+  dev:
+    packages:
+      - ansible
+      - clang
+      - maven
+      - stress-ng
+      - {arch: go, apt: golang-go}
+      - {arch: apache, apt: apache2-utils}        # for ab / htpasswd
+      - {arch: valkey, apt: redis-tools}          # for redis-cli (valkey replaced redis in Arch)
+      - {arch: "openssl pkgconf", apt: "libssl-dev pkg-config"}
+      # Build deps of the gitoke app (libsoup 3, webkit2gtk 4.1).
+      - {arch: "libsoup3 webkit2gtk-4.1 pkgconf", apt: "libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev pkg-config"}
+      # Python 3.12 next to the system python (Arch ships the latest release only),
+      # for projects pinned to 3.12. Provides the `python3.12` binary.
+      - {aur: python312, apt: "python3.12 python3.12-venv"}
+      # Secret scanner: the server-20 auto-commit and post-mortem scripts
+      # (/repos/server-20/scripts/redact.py) use it to strip secret-looking lines
+      # from Claude-written commit messages and post-mortems.
+      - gitleaks
+      # vainfo. The energixer worker's capability probe (apps/worker/src/capabilities.ts,
+      # detectVendor) shells out to it to decide whether a VAAPI GPU exists; without it
+      # the worker silently software-encodes (measured 2.4x slower on the VM, whose
+      # virtio-gpu proxies VA-API to the host's Radeon).
+      - {arch: libva-utils, apt: vainfo}
+      # GNU Backgammon: the engine behind /repos/jev's backgammon coach, driven
+      # headless via `gnubg -t`.
+      - {aur: gnubg, apt: gnubg}
+      - {aur: visual-studio-code-bin, apt: code}
+    recipes:
+      - cloudflared
+      - dbeaver
+      - dotnet-sdk
+      - email
+      - java21
+      - nvm-node-yarn
+      - lefthook            # needs npm, so after nvm-node-yarn
+      - powershell
+      - rust
+      - trivy
+
+  # The niri/Noctalia session and everyday GUI apps.
+  desktop:
+    packages:
+      - anki
+      - filelight
+      - filezilla
+      - gimp
+      - gnome-clocks
+      - gparted
+      - gpu-screen-recorder
+      - xournalpp
+      # Screenshots: region select, capture, annotate, copy.
+      - grim
+      - slurp
+      - swappy
+      - wl-clipboard
+      # VS Code's password store: set "password-store": "gnome-libsecret" in
+      # ~/.config/Code/User/settings.json.
+      - {arch: "gnome-keyring libsecret", apt: "gnome-keyring libsecret-1-0 libsecret-1-dev"}
+      # Polkit agent for the niri session (spawned from niri's config.kdl). Without
+      # one, anything that needs a password - e.g. ejecting the fstab-mounted /videos
+      # drive from Dolphin - fails with "PolicyKit ... not available".
+      - {arch: polkit-gnome, apt: policykit-1-gnome}
+      - {arch: "vlc ffmpeg gst-libav gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly x264 x265", apt: "vlc vlc-plugin-base vlc-plugin-video-output ffmpeg"}
+      - {aur: xwayland-satellite, apt: xwayland-satellite}
+    recipes:
+      - brave
+      - dolphin
+      - fsearch
+      - google-chrome
+      - mission-center
+      - noctalia
+      - noctalia-scope-oom-policy
+      - noctalia-watchdog-cron
+      - obsidian
+      - rebuild-vlc-git     # only acts where the vlc-git AUR build is installed
+
+  # Running VMs on this machine.
+  virtualization:
+    packages:
+      - gnome-boxes
+      - virt-manager
+    files:
+      # The Mod+Delete "escape from the VM" script; its bind is host-only in niri's config.
+      - .config/niri/scripts/vm-workspace-toggle.sh
+
+  # Tied to the physical box: sensors, fans, printer, swap sized for its RAM.
+  hardware:
+    recipes:
+      - coolercontrol
+      - lm-sensors
+      - printer
+      - zram-swap
+
+  # Things that need real USB ports: serial boards, USB sticks, the phone.
+  usb-devices:
+    packages:
+      # Provides aft-mtp-mount, the FUSE backend behind ~/.local/bin/mount-s22
+      # (gvfs-mtp only serves mtp:// URIs to GIO apps, so FreeFileSync and anything
+      # else using plain POSIX paths cannot see the phone through it).
+      - android-file-transfer
+      # -bin: the source AUR build compiles against wxWidgets for minutes. No apt
+      # package upstream; on Debian grab the tarball from freefilesync.org.
+      - {aur: freefilesync-bin}
+    recipes:
+      - arduino-ide
+      - ventoy
+    files:
+      - .local/bin/ventoygui
+      - .local/bin/mount-s22
+
+  audio:
+    packages:
+      - {arch: "easyeffects lsp-plugins calf", apt: "easyeffects lsp-plugins calf-plugins"}
+    recipes:
+      - audacity
+    files:
+      - .local/share/applications/audacity.desktop
+
+  # Screen recording / sharing and voice chat.
+  streaming:
+    packages:
+      - obs-studio
+      # Screencast portal. Note the dolphin recipe removes xdg-desktop-portal-gnome
+      # (it hangs outside a GNOME session); the gnome-dark-theme recipe, which runs
+      # later, puts it back on machines with this group.
+      - pipewire
+      - wireplumber
+      - xdg-desktop-portal
+      - xdg-desktop-portal-gnome
+    recipes:
+      - discord
+      - gnome-dark-theme
+
+  gaming:
+    packages:
+      - steam
+
+  android-dev:
+    recipes:
+      - android-studio
+
+  # Local LLM runtime and AMD GPU compute.
+  local-ai:
+    recipes:
+      - ollama
+      - ollama-compose-cron
+      - rocm
+
+  # Crons that point at ~/Documents/repos checkouts, which only exist on the main host.
+  host-repos:
+    recipes:
+      - alarm-cron
+      - transcriber-worker-compose-cron
+
+  # Running AS a VM guest (GNOME Boxes / SPICE / virt-manager).
+  vm-guest:
+    recipes:
+      - spice-guest-tools
+      - mask-spice-vdagent-user-service
+      - disable-hypridle-if-enabled
+    files:
+      # SPICE clipboard bridge; niri's config only starts it on the guest.
+      - .local/bin/clipboard-bridge.sh
