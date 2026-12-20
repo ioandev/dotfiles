@@ -9,33 +9,44 @@
 # the bridge (~40ms round-trip) and clobber the value you just copied -> the copy
 # "vanishes" until you copy again. Dropping empties breaks that feedback loop.
 #
-# IMAGES: screenshots (niri `Print`, `grim | wl-copy`, swappy) land ONLY on the
-# Wayland clipboard, but tools that paste images read the X11 CLIPBOARD via xclip
-# (Claude Code's image paste included). So mirror image/png Wayland -> X11 too.
-# This is one-way on purpose: x_to_wayland stays text-only, which is what keeps the
-# image push from ping-ponging back and clobbering the Wayland image. It gates on the
-# X11 TARGETS list (an image advertises no text target) rather than on read emptiness,
-# because an xclip image owner will hand back its raw bytes even for a UTF8_STRING
-# request -- reading that as "text" would corrupt the clipboard.
+# IMAGES go both ways. Screenshots (niri `Print`, `grim | wl-copy`, swappy) land ONLY
+# on the Wayland clipboard, and host images (via vdagent) land ONLY on X11. Readers
+# pick one side: xclip tools read X11, and Claude Code (since ~2.1.33x) asks
+# `wl-paste --list-types` FIRST under Wayland and gives up if it lists no image --
+# it no longer falls back to X11, so host images must reach Wayland too.
+# Loop guard = md5 of the image bytes on both sides, same idea as the text compare:
+# a mirrored image hashes equal on the way back, so it stops after one hop.
+# x_to_wayland gates on the X11 TARGETS list, never on read emptiness: an xclip image
+# owner hands back its raw bytes even for a UTF8_STRING request. If X11 offers both
+# text and an image, text wins (same order as wayland_to_x; wl-copy offers one type).
 #
-# Requires: wl-clipboard, xclip, clipnotify. Spawned by niri (guest profile only).
+# HANGS: every clipboard READ is wrapped in `timeout`. A selection owner that never
+# answers (vdagent mid-transfer from the host, a dead app) makes `xclip -o` block
+# forever -- that froze the x_to_wayland loop for 1.5 days (host->VM copies stopped
+# reaching Wayland apps until the bridge was restarted).
+#
+# Requires: wl-clipboard, xclip, clipnotify, coreutils timeout. Spawned by niri (guest profile only).
 
 wayland_to_x() {
     # Fires on every Wayland clipboard change; re-reads the current content by type.
     wl-paste --watch sh -c '
-        types=$(wl-paste --list-types 2>/dev/null)
+        types=$(timeout 2 wl-paste --list-types 2>/dev/null)
         case "$types" in
             *text/plain*)
-                new=$(wl-paste --no-newline --type text/plain 2>/dev/null)
+                new=$(timeout 2 wl-paste --no-newline --type text/plain 2>/dev/null)
                 [ -z "$new" ] && exit 0   # ignore transient empty (see header)
-                cur=$(xclip -o -selection clipboard -t UTF8_STRING 2>/dev/null)
+                cur=$(timeout 2 xclip -o -selection clipboard -t UTF8_STRING 2>/dev/null)
                 [ "$new" != "$cur" ] && printf %s "$new" | xclip -i -selection clipboard
                 ;;
             *image/png*)
-                # Mirror the image to X11 so xclip-based readers (Claude Code) can paste it.
+                # Mirror the image to X11 for xclip-based readers; skip if X11 already
+                # holds the same bytes (the loop guard -- see header).
                 tmp=$(mktemp) || exit 0
-                wl-paste --type image/png > "$tmp" 2>/dev/null
-                [ -s "$tmp" ] && xclip -i -selection clipboard -t image/png "$tmp"
+                timeout 5 wl-paste --type image/png > "$tmp" 2>/dev/null
+                if [ -s "$tmp" ]; then
+                    cur=$(timeout 5 xclip -o -selection clipboard -t image/png 2>/dev/null | md5sum)
+                    [ "$(md5sum < "$tmp")" != "$cur" ] && xclip -i -selection clipboard -t image/png "$tmp"
+                fi
                 rm -f "$tmp"
                 ;;
         esac
@@ -43,20 +54,32 @@ wayland_to_x() {
 }
 
 x_to_wayland() {
-    # Text only, on purpose (see header): this is what stops a Wayland->X11 image push
-    # from looping back and clobbering the Wayland image. An xclip image owner serves
-    # its bytes even for a UTF8_STRING request, so we must gate on the TARGETS list
-    # (not on emptiness) -- an image offers no UTF8_STRING/STRING target, so skip it.
+    # Gate on the TARGETS list, not on read emptiness (see header).
     while clipnotify -s clipboard; do
-        targets=$(xclip -o -selection clipboard -t TARGETS 2>/dev/null)
+        targets=$(timeout 2 xclip -o -selection clipboard -t TARGETS 2>/dev/null)
         case "$targets" in
-            *UTF8_STRING*|*STRING*) : ;;   # has a text target -> handle below
-            *) continue ;;                 # image / non-text -> leave it alone
+            *UTF8_STRING*|*STRING*)
+                new=$(timeout 2 xclip -o -selection clipboard -t UTF8_STRING 2>/dev/null)
+                [ -z "$new" ] && continue   # ignore transient empty (see header)
+                cur=$(timeout 2 wl-paste --no-newline --type text/plain 2>/dev/null)
+                [ "$new" != "$cur" ] && printf %s "$new" | wl-copy
+                ;;
+            *image/*)
+                # Host images arrive here via vdagent. Prefer png, else the first image type.
+                ty=image/png
+                case "$targets" in
+                    *image/png*) ;;
+                    *) ty=$(printf '%s\n' "$targets" | grep -m1 '^image/') ;;
+                esac
+                tmp=$(mktemp) || continue
+                timeout 5 xclip -o -selection clipboard -t "$ty" > "$tmp" 2>/dev/null
+                if [ -s "$tmp" ]; then
+                    cur=$(timeout 5 wl-paste --type "$ty" 2>/dev/null | md5sum)
+                    [ "$(md5sum < "$tmp")" != "$cur" ] && wl-copy --type "$ty" < "$tmp"
+                fi
+                rm -f "$tmp"
+                ;;
         esac
-        new=$(xclip -o -selection clipboard -t UTF8_STRING 2>/dev/null)
-        [ -z "$new" ] && continue   # ignore transient empty (see header)
-        cur=$(wl-paste --no-newline --type text/plain 2>/dev/null)
-        [ "$new" != "$cur" ] && printf %s "$new" | wl-copy
     done
 }
 

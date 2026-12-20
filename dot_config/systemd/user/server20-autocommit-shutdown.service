@@ -1,0 +1,15 @@
+# At shutdown or logout (when the user manager stops) commit and push whatever is uncommitted in /repos/server-20,
+# so the Mac's autopilot has the latest. Claude gets at most 90 s to write the message, then a plain one is used.
+[Unit]
+Description=server-20 auto-commit at shutdown/logout
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/repos/server-20/scripts/autocommit --shutdown
+TimeoutStopSec=180
+
+[Install]
+WantedBy=default.target

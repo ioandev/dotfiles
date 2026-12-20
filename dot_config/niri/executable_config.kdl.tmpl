@@ -188,7 +188,7 @@ window-rule {
 binds {
 
     Mod+Shift+Slash { show-hotkey-overlay; }
-    Mod+Return { spawn "kitty"; }
+    Mod+Return repeat=false { spawn "kitty"; }  // no auto-repeat: a stuck Enter in the VM once spawned 115 terminals
     Mod+D { spawn "pikabar-launcher"; }
     Mod+B { spawn "google-chrome-stable" "--new-window" "https://google.com"; }
     Super+Alt+L { spawn "pikabar-lock"; }

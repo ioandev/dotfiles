@@ -1,0 +1,12 @@
+# Commits and pushes /repos/server-20 once nothing has changed there for AUTOCOMMIT_QUIET_MINUTES (script decides).
+[Unit]
+Description=server-20 auto-commit (after AUTOCOMMIT_QUIET_MINUTES without changes)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Change this to commit more or less often (each commit asks Claude for the message: it uses the subscription).
+Environment=AUTOCOMMIT_QUIET_MINUTES=45
+ExecStart=/repos/server-20/scripts/autocommit --timer
+TimeoutStartSec=600
+Nice=10

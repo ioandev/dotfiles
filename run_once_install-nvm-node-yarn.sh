@@ -10,11 +10,11 @@ export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 [ -d "$HOME/.config/nvm" ] && export NVM_DIR="$HOME/.config/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-echo "Installing Node.js 25..."
-nvm install 25
+echo "Installing Node.js 26..."
+nvm install 26
 
-echo "Setting Node.js 25 as default..."
-nvm alias default 25
+echo "Setting Node.js 26 as default..."
+nvm alias default 26
 
 echo "Verifying Node.js version..."
 node -v

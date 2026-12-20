@@ -1,0 +1,10 @@
+[Unit]
+Description=Check /repos/server-20 for an auto-commit every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

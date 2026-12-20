@@ -15,7 +15,8 @@ fi
 
 
 export ANDROID_HOME=$HOME/Android/Sdk
-export PATH=$PATH:$ANDROID_HOME/platform-tools
+export ANDROID_SDK_ROOT=$ANDROID_HOME   # deprecated name, still read by Gradle/RN/Flutter tooling
+export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator
 export PATH="$PATH:$HOME/go/bin"
 export PATH="$PATH:$HOME/bin"   # chezmoi and other user-local binaries
 
@@ -105,15 +106,22 @@ d() {
     "$1"
 }
 cdz() {
-    local dir={{ if eq .profile "guest" }}/repos{{ else }}~/Documents/repos{{ end }}/"$1"
+    local dir name
+    if [ "$1" = "." ]; then
+        dir=$(git rev-parse --show-toplevel 2>/dev/null) || dir=$PWD
+        name=${dir:t}
+    else
+        dir={{ if eq .profile "guest" }}/repos{{ else }}~/Documents/repos{{ end }}/"$1"
+        name=$1
+    fi
     if [ ! -d "$dir" ]; then
         echo "cdz: no such repo: $1" >&2
         return 1
     fi
-    zellij action new-tab --cwd "$dir" --name "$1" --layout default
+    zellij action new-tab --cwd "$dir" --name "$name" --layout default
 }
 _cdz() {
-    _values 'repo' ${(f)"$(cd {{ if eq .profile "guest" }}/repos{{ else }}~/Documents/repos{{ end }} && ls -d */ 2>/dev/null | sed 's:/$::')"}
+    _values 'repo' . ${(f)"$(cd {{ if eq .profile "guest" }}/repos{{ else }}~/Documents/repos{{ end }} && ls -d */ 2>/dev/null | sed 's:/$::')"}
 }
 compdef _cdz cdz
 
