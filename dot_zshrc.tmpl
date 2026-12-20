@@ -162,7 +162,7 @@ claude-ls() {
         -o -name .cursor -o -name .windsurf -o -name .git
         -o -path '*/plugins/cache' -o -path '*/plugins/marketplaces'
         -o -path '*/.claude/worktrees')
-    for root in "$HOME/Documents/repos" "$HOME/.claude"; do
+    for root in {{ if eq .profile "guest" }}/repos{{ else }}"$HOME/Documents/repos"{{ end }} "$HOME/.claude"; do
         [[ -d $root ]] || continue
         print -P "%B%F{cyan}$root%f%b"
 
