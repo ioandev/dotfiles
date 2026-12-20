@@ -7,4 +7,10 @@
 [storage]
 driver = "overlay"
 runroot = "/run/user/{{ .chezmoi.uid }}/containers"
+{{- if eq .profile "server" }}
+# The server keeps every image, container and volume on /data, the partition that
+# only unlocks at home (through Tang). While /data is locked podman simply fails.
+graphroot = "/data/containers/{{ .chezmoi.username }}/storage"
+{{- else }}
 graphroot = "{{ .chezmoi.homeDir }}/.local/share/containers/storage"
+{{- end }}

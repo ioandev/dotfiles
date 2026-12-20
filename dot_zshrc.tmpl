@@ -12,7 +12,12 @@ fi
 if [[ -e /usr/share/zsh/manjaro-zsh-prompt ]]; then
   source /usr/share/zsh/manjaro-zsh-prompt
 fi
-
+{{ if eq .profile "server" }}
+# On the server ~/.private is a folder on /data, the partition that only unlocks at
+# home. Keep the shell history there rather than on the partition the TPM opens by
+# itself (manjaro-zsh-config above set it to ~/.zhistory).
+HISTFILE=~/.private/zsh_history
+{{ end }}
 
 export ANDROID_HOME=$HOME/Android/Sdk
 export ANDROID_SDK_ROOT=$ANDROID_HOME   # deprecated name, still read by Gradle/RN/Flutter tooling

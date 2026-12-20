@@ -1,5 +1,13 @@
-{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "full" "guest") -}}
+{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "full" "guest" "server") -}}
 
+{{ if eq $profile "server" -}}
+# The server mounts several folders of the home directory from /data, one mount
+# each (~/.claude, ~/Pictures, ...). chezmoi's "safe" mode writes a temp file in
+# one of them and renames it into another, which fails across mounts, so write
+# files in place there.
+safe = false
+
+{{ end -}}
 [data]
     profile = {{ $profile | quote }}
 

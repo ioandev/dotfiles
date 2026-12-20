@@ -28,6 +28,8 @@
 profiles:
   full:  [core, dev, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos]
   guest: [core, dev, desktop, vm-guest]
+  # The unattended home server (BOSGAME mini PC, installed by ~/Documents/repos/server-local).
+  server: [core, niri-session, desktop, server-tools]
 
 groups:
   # Shell tools and system basics wanted everywhere.
@@ -60,6 +62,7 @@ groups:
       - ufw
       # Enables the server-20 auto-commit units; does nothing where /repos/server-20 is absent.
       - enable-server20-autocommit
+      - claude-code
 
   # Toolchains, CLIs and libraries for development.
   dev:
@@ -138,6 +141,26 @@ groups:
       - noctalia-watchdog-cron
       - obsidian
       - rebuild-vlc-git     # only acts where the vlc-git AUR build is installed
+
+  # niri itself and the programs its config.kdl launches. On the other machines
+  # these were installed by hand (INSTALLATION.md, "First-time niri setup"); the
+  # server is installed unattended, so it needs them from here.
+  niri-session:
+    packages:
+      - niri
+      - kitty
+      - gammastep
+      - hypridle
+      - hyprlock
+      - playerctl
+      - pamixer
+      - xdg-desktop-portal-gtk
+
+  # Only on the home server: the Claude Code skill that drives its secret scanner
+  # (the scanner itself, /usr/local/sbin/server-scan, comes from the server installer).
+  server-tools:
+    files:
+      - .claude/skills/scan-server-secrets
 
   # Running VMs on this machine.
   virtualization:
