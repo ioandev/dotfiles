@@ -78,7 +78,7 @@ layer-rule {
     place-within-backdrop true
 }
 
-spawn-at-startup "/usr/bin/mate-polkit"
+spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
 //spawn-at-startup "pikabar"
 // hypridle (idle daemon: screen-off / lock / suspend) — only auto-enable it on
 // real machines. Guest VMs skip it; run_once_disable-hypridle-if-enabled.sh.tmpl

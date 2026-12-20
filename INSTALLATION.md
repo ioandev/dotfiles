@@ -85,7 +85,7 @@ Preview what a switch would touch before committing to it with `chezmoi diff`.
 The run_once scripts install supporting pieces (xwayland-satellite, screencast portal, dolphin) and Noctalia itself, but **niri and the rest of the session bits are not installed by any script**. On Manjaro:
 
 ```bash
-sudo pacman -S --needed niri swww mate-polkit gammastep \
+sudo pacman -S --needed niri swww gammastep \
     grim slurp swappy wl-clipboard playerctl \
     hypridle hyprlock
 ```
@@ -113,7 +113,7 @@ What each is for (all referenced by `~/.config/niri/config.kdl`):
 | `niri` | The compositor itself |
 | `noctalia` (v5, built from source — see above) | Bar, launcher (`Mod+Space`), control center (`Mod+S`), volume/brightness OSD, lock trigger |
 | `swww` | Wallpaper daemon (placed in backdrop) |
-| `mate-polkit` | Polkit auth agent, spawned at startup |
+| `polkit-gnome` (`run_once_install-polkit-gnome.sh`) | Polkit auth agent, spawned at startup — needed for password prompts, e.g. ejecting fstab-mounted drives |
 | `hypridle` / `hyprlock` | Idle daemon + lock screen (configs in `~/.config/hypr/`) |
 | `gammastep` | Night-light (`gammastep-indicator` at startup) |
 | `grim`, `slurp`, `swappy`, `wl-clipboard` | Screenshot keybinds (`Mod+Shift+S`, `Mod+Print`) |

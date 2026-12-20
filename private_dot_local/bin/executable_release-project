@@ -222,13 +222,50 @@ echo "  image:      $IMAGE_REMOTE"
 
 podman build --squash --compress --no-cache -f "$DOCKERFILE" -t "$IMAGE_LOCAL" "$CONTEXT"
 podman tag "$IMAGE_LOCAL" "$IMAGE_REMOTE"
-podman push "$IMAGE_REMOTE"
+
+# The push is the step that dies on an expired registry session ("requested access to the
+# resource is denied"), and it dies AFTER a --no-cache build that took minutes. Re-running
+# release-project would throw that build away and redo it, so print the remaining steps
+# instead: the image is already built and tagged locally, and no git tag exists yet.
+if ! podman push "$IMAGE_REMOTE"; then
+  echo
+  echo "PUSH FAILED — but the image is already built and tagged locally as:"
+  echo "    $IMAGE_LOCAL  ->  $IMAGE_REMOTE"
+  echo
+  echo "Do NOT re-run release-project: it rebuilds from scratch with --no-cache."
+  echo "If this was an auth error, log in and resume from here:"
+  echo
+  echo "    podman login $REGISTRY_HOST"
+  echo "    podman push $IMAGE_REMOTE"
+  echo "    git tag -a $TAG -m $TAG"
+  echo "    git push origin $TAG"
+  if [ "$FROM_FILE" -eq 1 ]; then
+    echo "    rm $LEGACY_FILE"
+  fi
+  echo
+  exit 1
+fi
 
 # --- post ---
 
 git tag -a "$TAG" -m "$TAG"
 echo "Tagged HEAD as $TAG. Pushing to origin..."
-git push origin "$TAG"
+
+# The image is public by this point; only the tag is missing. Same reasoning as above —
+# name the one command that finishes the job rather than letting the release look failed.
+if ! git push origin "$TAG"; then
+  echo
+  echo "IMAGE PUSHED SUCCESSFULLY ($IMAGE_REMOTE), but 'git push origin $TAG' failed."
+  echo "The tag exists locally. Do NOT re-run release-project — it would abort on"
+  echo "'tag $TAG already exists'. Finish with:"
+  echo
+  echo "    git push origin $TAG"
+  if [ "$FROM_FILE" -eq 1 ]; then
+    echo "    rm $LEGACY_FILE"
+  fi
+  echo
+  exit 1
+fi
 
 if [ "$FROM_FILE" -eq 1 ]; then
   rm "$LEGACY_FILE"
