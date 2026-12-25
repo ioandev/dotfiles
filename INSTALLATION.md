@@ -104,14 +104,18 @@ Noctalia itself **is** scripted — `recipes/noctalia.sh` does the whole thing:
 
 - Picks a repos root: `/repos` if it exists, else `~/Documents/repos` (override with `NOCTALIA_REPOS_ROOT`).
   Checkouts land in `<root>/_external/`.
-- Clones the `ioandev/noctalia` and `ioandev/community-plugins` forks, both on the `ioan` branch.
+- Clones the `ioandev/noctalia` fork on `ioan` (the card layout; `ioan-dev` is the look before it) and
+  `ioandev/community-plugins` on `ioan-next`, and fast-forwards them on later runs.
 - Symlinks the dev plugins (`cpu-bars`) into `~/.local/share/noctalia-dev-plugins/`, which is the
   `devlocal` plugin source declared under `[plugins]` in `settings.toml`.
 - Installs build deps and builds/installs Noctalia to `/usr/local`.
 - Removes the v4 packages (`noctalia-shell`, `noctalia-qs`).
 
-It **skips the build** if a v5 binary is already on `$PATH` (e.g. the AUR `noctalia-git`), so it won't
-shadow a packaged install with a `/usr/local` build that then drifts. Force with `NOCTALIA_FORCE_BUILD=1`.
+It **skips the build** if the `noctalia` on `$PATH` is already built from the branch's current commit, or comes
+from a package (e.g. the AUR `noctalia-git`), which a `/usr/local` build would shadow. Force with
+`NOCTALIA_FORCE_BUILD=1`. chezmoi runs a recipe again only when its file changes: after pushing to `ioan`, run
+`~/.local/share/chezmoi/recipes/noctalia.sh` on the other machines. Look before
+December 2026: `NOCTALIA_BRANCH=ioan-dev NOCTALIA_PLUGINS_BRANCH=ioan` plus the older `settings.toml.tmpl`.
 
 Both forks push over the `github-ioandev` SSH alias from `~/.ssh/config`; without that alias the script
 clones over HTTPS, which is read-only until you re-point `origin`.

@@ -4,19 +4,21 @@ set -e
 
 # Noctalia v5 - the native C++/Wayland rewrite. Built from the personal fork's `ioan`
 # branch rather than installed from the AUR, because that branch carries local work
-# (taskbar/niri workspace labels, cpu-bars plugin) that upstream doesn't have. The
-# matching community-plugins fork is cloned alongside it and symlinked into Noctalia's
-# "devlocal" plugin source.
+# (the card layout, the VM card, the size slider, cpu-bars plugin) that upstream doesn't
+# have. `ioan-dev` is the look it had before December 2026. The matching community-plugins
+# fork is cloned alongside it and symlinked into Noctalia's "devlocal" plugin source.
 #
 # AUR alternatives, for reference: `noctalia` (tagged release, currently 5.0.0_beta.3)
 # or `noctalia-git` (upstream main). Neither has the fork's commits.
 #
 # Env overrides: NOCTALIA_REPOS_ROOT, NOCTALIA_REPO, NOCTALIA_PLUGINS_REPO,
-#                NOCTALIA_BRANCH, NOCTALIA_FORCE_BUILD
+#                NOCTALIA_BRANCH, NOCTALIA_PLUGINS_BRANCH, NOCTALIA_JOBS, NOCTALIA_FORCE_BUILD
 
 . /etc/os-release 2>/dev/null || true
 
 BRANCH="${NOCTALIA_BRANCH:-ioan}"
+# cpu-bars for the plugin API of Noctalia 5.8; the plugins fork's `ioan` is still for 5.0.
+PLUGINS_BRANCH="${NOCTALIA_PLUGINS_BRANCH:-ioan-next}"
 
 # Plugins symlinked from the community-plugins checkout into the devlocal source dir.
 # Must match the ids enabled under [plugins] in settings.toml.
@@ -60,9 +62,9 @@ else
     echo "note: no 'github-ioandev' SSH alias found; cloning over HTTPS (read-only)." >&2
 fi
 
-# clone_or_update <target-dir> <github-repo-name> <upstream-url-or-empty>
+# clone_or_update <target-dir> <github-repo-name> <upstream-url-or-empty> <branch>
 clone_or_update() {
-    local dir="$1" name="$2" upstream="$3"
+    local dir="$1" name="$2" upstream="$3" branch="$4"
     if [ ! -d "$dir/.git" ]; then
         local parent
         parent="$(dirname "$dir")"
@@ -76,7 +78,10 @@ clone_or_update() {
         echo "$name already present at $dir; fetching..."
         git -C "$dir" fetch --all --prune
     fi
-    git -C "$dir" checkout "$BRANCH"
+    git -C "$dir" checkout "$branch"
+    # Follow the fork. Local commits or edits are never thrown away: then it stays where it is.
+    git -C "$dir" merge --ff-only "origin/$branch" || \
+        echo "warning: $dir has local work on $branch; using it as it is" >&2
 }
 
 # ---------------------------------------------------------------- v4 teardown
@@ -94,7 +99,7 @@ done
 # ---------------------------------------------------------------- dev plugins
 
 clone_or_update "$PLUGINS_REPO" "community-plugins" \
-    "https://github.com/noctalia-dev/community-plugins.git"
+    "https://github.com/noctalia-dev/community-plugins.git" "$PLUGINS_BRANCH"
 
 # Noctalia's [[plugins.source]] named "devlocal" points at DEV_PLUGIN_DIR (kind = "path").
 # One symlink per plugin, so only the plugins being worked on are exposed - not the whole
@@ -109,18 +114,37 @@ for plugin in "${DEV_PLUGINS[@]}"; do
     fi
 done
 
+# ---------------------------------------------------------------- storage key
+
+# Encrypts clipboard and notification history where settings.toml says key_source = "file"
+# (every profile but `full`). Created once: a new key would make the old history unreadable.
+KEY_FILE="$HOME/.local/share/noctalia/storage-key"
+if [ ! -s "$KEY_FILE" ]; then
+    mkdir -p "$(dirname "$KEY_FILE")"
+    (umask 077; od -An -vtx1 -N32 /dev/urandom | tr -d ' \n' > "$KEY_FILE")
+fi
+
 # ---------------------------------------------------------------- already installed?
 
-# Don't build over a machine that already has v5 (e.g. the AUR noctalia-git package).
-# `just install` lands in /usr/local/bin and would shadow a packaged /usr/bin/noctalia
-# with a build that then drifts silently.
+clone_or_update "$REPO" "noctalia" "https://github.com/noctalia-dev/noctalia.git" "$BRANCH"
+want="$(git -C "$REPO" rev-parse --short=12 HEAD)"
+
+# Leave a packaged v5 (e.g. the AUR noctalia-git) alone: `just install` lands in
+# /usr/local/bin and would shadow it with a build that then drifts silently. An earlier
+# build of the fork is replaced as soon as the branch has moved on.
 if [ "${NOCTALIA_FORCE_BUILD:-0}" != "1" ] && command -v noctalia >/dev/null 2>&1; then
+    bin="$(command -v noctalia)"
     have="$(noctalia --version 2>&1 | head -1)"
-    if [[ "$have" == *"v5."* ]]; then
-        echo "Noctalia v5 already installed ($have) at $(command -v noctalia); skipping build."
+    if pacman -Qqo "$bin" >/dev/null 2>&1; then
+        echo "Noctalia comes from a package here ($have, $bin); skipping build."
         echo "Re-run with NOCTALIA_FORCE_BUILD=1 to build the fork from source anyway."
         exit 0
     fi
+    if [[ "$have" == *"$want"* && "$have" != *dirty* ]]; then
+        echo "Noctalia is up to date ($have) at $bin; skipping build."
+        exit 0
+    fi
+    echo "Noctalia here is $have; building $want."
 fi
 
 # ---------------------------------------------------------------- build deps
@@ -133,7 +157,8 @@ sudo pacman -S --noconfirm --needed \
     cairo pango harfbuzz \
     libxkbcommon glib2 \
     sdbus-cpp libpipewire wireplumber polkit \
-    pam curl libwebp librsvg \
+    pam curl libwebp libjxl libsndfile librsvg \
+    libsecret libsodium libical \
     libqalculate libxml2 \
     md4c tomlplusplus \
     nlohmann-json stb \
@@ -141,14 +166,24 @@ sudo pacman -S --noconfirm --needed \
 
 # ---------------------------------------------------------------- build + install
 
-clone_or_update "$REPO" "noctalia" "https://github.com/noctalia-dev/noctalia.git"
+# Half the threads, at the lowest priority, and no more jobs than fit in memory (a job
+# takes up to 1.5 GB): the desktop has to stay usable while this runs.
+jobs=$(( $(nproc) / 2 ))
+fit=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 1572864 ))
+(( fit < jobs )) && jobs=$fit
+(( jobs < 1 )) && jobs=1
+jobs="${NOCTALIA_JOBS:-$jobs}"
 
-echo "Building Noctalia (release) - this takes a while..."
+echo "Building Noctalia (release, $jobs jobs) - this takes a while..."
 cd "$REPO"
 just configure release
-just build release
+# GCC 16 warns about upstream code (src/theme/material/hct.cpp), and warnings are errors
+# there. Without link-time optimisation the build also fits in a small VM.
+meson configure build-release -Dwerror=false -Db_lto=false
+nice -n 19 meson compile -C build-release -j "$jobs" noctalia noctalia-pam-helper
 
 echo "Installing Noctalia to /usr/local..."
 sudo "$(command -v just)" install release
 
-echo "Noctalia $(noctalia --version 2>&1 | head -1) installed."
+echo "Noctalia $(/usr/local/bin/noctalia --version 2>&1 | head -1) installed. It runs from the next login on,"
+echo "or right away with: pkill -x noctalia; niri msg action spawn -- /usr/local/bin/noctalia"

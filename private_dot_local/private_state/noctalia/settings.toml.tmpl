@@ -1,4 +1,4 @@
-config_version = 2
+config_version = 20
 
 [bar]
 order = [ "default", "bar-left", "bar-right" ]
@@ -13,38 +13,49 @@ order = [ "default", "bar-left", "bar-right" ]
     position = "right"
 
     [bar.default]
-    background_opacity = 0.669999985024333
-    capsule_thickness = 0.7799999862909317
-    center = [ "clock", "custom_button_2", "sysmon", "cpu-bars", "tray", "workspaces", "taskbar", "custom_button_3" ]
-    color = "primary"
+    background_opacity = 0.94
+    border = "outline_variant"
+    border_width = 1
+    capsule = false
+    capsule_radius = 9
+    capsule_thickness = 0.77
+    card_gap = 10
+    cards = "gathered"
+    center = [ "taskbar" ]
+    color = "on_surface"
     end = [
-        "media",
+        "cpu-bars",
+        "custom_button_2",
+        "custom_button_3",
         "tray",
         "notifications",
-        "clipboard",
-        "network",
-        "bluetooth",
         "volume",
-        "brightness",
         "battery",
         "session",
-        "clock",
-        "date",
-        "control-center"
+        "clock"
     ]
-    icon_color = "secondary"
-    margin_ends = 0
+    font_weight = 500
+    icon_color = "on_surface_variant"
+    margin_edge = 12
+    margin_ends = 24
     padding = 14
     panel_overlap = 2
     position = "bottom"
-    radius = 0
-    radius_top_left = 20
-    radius_top_right = 20
-    start = [ "control-center", "launcher", "wallpaper", "workspaces", "group:g2", "media" ]
+    radius = 18
+    radius_bottom_left = 18
+    radius_bottom_right = 18
+    radius_top_left = 18
+    radius_top_right = 18
+    scale = 1.2
+    shadow = true
+    size = 0.95
+    start = [ "control-center", "launcher", "wallpaper", "bar_size", "media", "card_break", "vms" ]
+    thickness = 52
+    widget_spacing = 14
 
         [[bar.default.capsule_group]]
         enabled = true
-        fill = "surface_variant"
+        fill = "surface_container"
         id = "g2"
         members = [ "clock", "date" ]
         opacity = 1.0
@@ -72,20 +83,28 @@ widget_order = [ "lockscreen-login-box@Virtual-1" ]
     cx = 1720.0
     cy = 1321.0
     output = "Virtual-1"
+    placement_height = 0.0
+    placement_width = 0.0
     rotation = 0.0
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@Virtual-1".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
         input_opacity = 1.0
         input_radius = 6.0
+        layout = "regular"
         show_caps_lock = true
         show_keyboard_layout = true
         show_login_button = true
-        show_password_hint = true
+        show_media = true
+        show_media_controls = true
+        show_password_reveal = true
+        show_session_buttons = true
+        show_unlock_hint = true
+        show_weather = true
 
 [osd]
 position = "bottom_center"
@@ -114,21 +133,31 @@ clipboard_enabled = false
 telemetry_enabled = true
 
     [shell.animation]
-    speed = 1.1000000163912773
+    speed = 1.1
 
     [shell.frame]
     bleed = 4
-    enabled = true
+    enabled = false
     opacity = 0.53999998793005943
     radius = 13
 
     [shell.panel]
+    control_center_placement = "floating"
+    launcher_placement = "floating"
     launcher_position = "auto"
 
     [shell.screen_corners]
-    enabled = true
+    enabled = false
     size = 39
 
+{{ if ne .profile "full" -}}
+# These machines log in by themselves, so nothing unlocks a keyring and Noctalia would ask
+# for a new one at every start. recipes/noctalia.sh creates the key file.
+[storage]
+key_source = "file"
+key_file = "{{ .chezmoi.homeDir }}/.local/share/noctalia/storage-key"
+
+{{ end -}}
 [theme]
 mode = "dark"
 {{ if eq .profile "guest" -}}
@@ -137,7 +166,7 @@ builtin = "Noctalia"
 community_palette = "Oxocarbon"
 custom_palette = "Ember Red"
 {{ else -}}
-source = "builtin"
+source = "wallpaper"
 builtin = "Ayu"
 {{ end -}}
 wallpaper_scheme = "m3-content"
@@ -161,40 +190,80 @@ enabled = false
 enabled = false
 
 [widget.clock]
-format = "{:%-I:%M %p}"
+emphasis = true
+format = """{:%-I:%M %p}
+{:%a %-d %b}"""
 
 [widget.cpu-bars]
 bar_gap = 3
-capsule = true
+capsule = false
 type = "ioandev/cpu-bars:cpu-bars"
 
 [widget.custom_button_2]
 type = "custom_button"
 
 [widget.custom_button_3]
-command = "noctalia msg wallpaper-random"
 glyph = "hdr"
 tooltip = "Do not press"
 type = "custom_button"
+
+    [widget.custom_button_3.actions]
+    left = "exec noctalia msg wallpaper-random"
+
+[widget.media]
+art_size = 30
+font_scale = 0.92
+hide_when_no_media = true
+max_length = 230
+min_length = 0
+stacked = true
 
 [widget.network]
 enabled = false
 
 [widget.sysmon]
-display = "graph"
 enabled = false
+show_value = true
+visualization = "graph"
 
 [widget.taskbar]
 color = "tertiary"
+empty_color = "on_surface_variant"
+exclude_windows = [ "virt-manager~on QEMU/KVM" ]
+focused_color = "primary"
 group_by_workspace = true
+group_single_icon_per_app = false
 icon_color = "on_primary"
+icon_scale = 1.25
+inactive_group_content = "icons"
+inactive_group_opacity = 0.8
+minimal = true
+occupied_color = "on_surface_variant"
 show_window_title = true
 window_title_max_width = 72
+workspace_group_active_border_color = "surface_container_highest"
+workspace_group_capsule = true
+workspace_group_style = "tile"
 workspace_label_placement = "inside"
-workspace_label_size = 9
+workspace_label_size = 11
 
 [widget.tray]
-enabled = false
+drawer = true
+match_adjacent_spacing = true
+
+[widget.vms]
+icon_scale = 1.1
+inactive_opacity = 0.7
+item_spacing = 10
+only_windows = [ "virt-manager~on QEMU/KVM" ]
+show_all_outputs = true
+show_window_title = true
+title_pattern = "^(?:Press .*? pointer[.] )?(?:Interview VM: )?(.*?) on QEMU/KVM"
+type = "taskbar"
+window_title_max_width = 110
+
+[widget.volume]
+font_scale = 0.85
 
 [widget.workspaces]
 enabled = false
