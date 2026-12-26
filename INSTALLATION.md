@@ -20,7 +20,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply ioandev/dotfiles
 
 This will:
 
-1. Generate `~/.config/chezmoi/chezmoi.toml` from `.chezmoi.toml.tmpl` (VS Code diff/merge tooling — no manual setup needed). You'll be asked for a **machine profile** — `full` or `guest`. See [Machine profiles](#machine-profiles) below to choose the right one, preset it non-interactively, or change it later.
+1. Generate `~/.config/chezmoi/chezmoi.toml` from `.chezmoi.toml.tmpl` (VS Code diff/merge tooling — no manual setup needed). You'll be asked for a **machine profile** — `full`, `guest`, `server` or `interview`. See [Machine profiles](#machine-profiles) below to choose the right one, preset it non-interactively, or change it later.
 2. Apply all dotfiles (`~/.config/niri`, `~/.config/noctalia`, `~/.local/state/noctalia/settings.toml`, `~/.config/hypr`, `~/.zshrc`, etc.).
 3. Run the one setup script, `run_onchange_after_machine-setup.sh.tmpl`, which works through `.chezmoidata/machine.yaml` for the profile: system update and podman first, then every plain package in one go, then the **recipes** (`recipes/<name>.sh`) for installs that need more than a package — browsers from the AUR, the Noctalia build, services, crons. Expect sudo prompts; takes a while on first run.
 
@@ -41,6 +41,9 @@ At init, chezmoi asks for a **machine profile** (a `promptChoiceOnce` in `.chezm
 |---|---|
 | `full` | A physical / main machine — installs the complete app set |
 | `guest` | A VM guest (GNOME Boxes / SPICE / virt-manager) — leaner and VM-aware |
+| `server` | The unattended home server. Not installed by hand: `~/Documents/repos/server-local` applies it at the server's first boot |
+| `interview` | The disposable VM for interview tasks. Not installed by hand: `~/Documents/interviewvm` applies it when it builds its golden image |
+| `laptop` | The laptop. Not installed by hand: `~/Documents/repos/laptop-local` applies it at the laptop's first start |
 
 ### Install with a specific profile
 
@@ -64,7 +67,23 @@ Omit `--promptChoice` to be asked interactively (the plain command in [step 2](#
 | SPICE clipboard stack (`recipes/spice-guest-tools.sh`) | — | installed |
 | niri `spice-vdagent` autostart (`dot_config/niri/…config.kdl.tmpl`) | — | yes |
 | hypridle | left as-is | disabled (`recipes/disable-hypridle-if-enabled.sh`) |
-| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `dev`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos` | `core`, `dev`, `desktop`, `vm-guest` |
+| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos`, `home-server-client` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
+
+The desktop comes in two groups: `desktop-base` is the Noctalia shell and what the niri session needs around it (screenshots, keyring, polkit agent, Dolphin, Chrome); `desktop` is the everyday apps on top.
+
+**`interview`** is a VM guest too: wherever a config asks "is this a VM guest?" it means "does the profile enable the `vm-guest` group", so `interview` gets the SPICE clipboard and no hypridle exactly like `guest`. It keeps the Ayu colors of `full`, and it is the one profile where niri does not show its page of hotkeys at startup (a fresh VM is made for every interview, so every start would be a first start). Its groups are `core`, `node`, `niri-session`, `desktop-base`, `vm-guest` and `interview`: the session without the everyday apps and without `dev`, plus what a C# task needs:
+
+- .NET SDKs 8, 9, 10 and 11 side by side in `/usr/share/dotnet`, from Microsoft's installer (`recipes/dotnet-install-sdks.sh`). The distro packages stop at 10 and their launcher cannot start a newer SDK, so this recipe and the `dotnet-sdk` recipe of `dev` do not go on the same machine.
+- `dotnet-ef`, the HTTPS development certificate and a warm NuGet cache of about 3 GB (`recipes/dotnet-interview-tools.sh`; empty its `PACKAGES` list to do without the cache).
+- VS Code with the C# extension (`recipes/vscode-csharp.sh`); Rider is not installed, `~/Documents/install-rider.sh` does that on demand.
+- Podman's Docker-compatible socket with `DOCKER_HOST` set (`recipes/podman-socket.sh`), `docker-compose`, and the SQL Server, Postgres and Redis images pulled ahead (`recipes/interview-container-images.sh`).
+
+**`laptop`** is a physical machine like `full`, without what is tied to the main PC: it has `core`, `node`, `dev`, `niri-session`, `desktop-base`, `desktop`, `streaming` (screen sharing for calls) and `home-server-client`, plus its own `laptop` group:
+
+- `upower`, for Noctalia's battery widget and the keyboard backlight.
+- `power-profiles-daemon`, switched on (`recipes/power-profiles-daemon.sh`), for the power profiles in Noctalia's menu.
+
+The lid, suspend and hibernation are not in the dotfiles: `~/Documents/repos/laptop-local` sets them up when it installs the system. hypridle runs as on `full`. Noctalia keeps its history key in a file, as on every profile but `full`.
 
 ### What gets installed, and adding a machine type
 

@@ -26,10 +26,19 @@
 # and file in ONE group only.
 
 profiles:
-  full:  [core, dev, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos]
-  guest: [core, dev, desktop, vm-guest]
+  full:  [core, node, dev, desktop-base, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos, home-server-client]
+  guest: [core, node, dev, desktop-base, desktop, vm-guest]
   # The unattended home server (BOSGAME mini PC, installed by ~/Documents/repos/server-local).
-  server: [core, niri-session, desktop, server-tools]
+  server: [core, niri-session, desktop-base, desktop, server-tools]
+  # The disposable VM for interview tasks (built by ~/Documents/interviewvm): the
+  # desktop without the everyday apps, plus .NET and what goes with it.
+  interview: [core, node, niri-session, desktop-base, vm-guest, interview]
+  # The laptop (installed by ~/Documents/repos/laptop-local): a development machine
+  # away from the desk. The desktop, the everyday apps and the toolchains of the main
+  # PC, screen sharing for calls, and what a battery needs. Not what is tied to the
+  # main PC's hardware or its checkouts (virtualization, hardware, usb-devices,
+  # audio, gaming, android-dev, local-ai, host-repos).
+  laptop: [core, node, dev, niri-session, desktop-base, desktop, streaming, home-server-client, laptop]
 
 groups:
   # Shell tools and system basics wanted everywhere.
@@ -99,13 +108,18 @@ groups:
       - dotnet-sdk
       - email
       - java21
-      - nvm-node-yarn
-      - lefthook            # needs npm, so after nvm-node-yarn
+      - lefthook            # needs npm: the node group comes before this one in every profile
       - powershell
       - rust
       - trivy
 
-  # The niri/Noctalia session and everyday GUI apps.
+  # Node.js through nvm, with Yarn. A group of its own so that a profile can have
+  # it without the rest of dev. List it before dev (lefthook there needs npm).
+  node:
+    recipes:
+      - nvm-node-yarn
+
+  # Everyday GUI apps.
   desktop:
     packages:
       - anki
@@ -116,6 +130,19 @@ groups:
       - gparted
       - gpu-screen-recorder
       - xournalpp
+      - {arch: "vlc ffmpeg gst-libav gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly x264 x265", apt: "vlc vlc-plugin-base vlc-plugin-video-output ffmpeg"}
+    recipes:
+      - brave
+      - fsearch
+      - mission-center
+      - obsidian
+      - rebuild-vlc-git     # only acts where the vlc-git AUR build is installed
+
+  # The Noctalia shell and what the niri session needs around it: screenshots, the
+  # keyring, the polkit agent, X11 apps, the file manager and one browser. Split
+  # from desktop so that a profile can have the session without the apps.
+  desktop-base:
+    packages:
       # Screenshots: region select, capture, annotate, copy.
       - grim
       - slurp
@@ -128,19 +155,13 @@ groups:
       # one, anything that needs a password - e.g. ejecting the fstab-mounted /videos
       # drive from Dolphin - fails with "PolicyKit ... not available".
       - {arch: polkit-gnome, apt: policykit-1-gnome}
-      - {arch: "vlc ffmpeg gst-libav gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly x264 x265", apt: "vlc vlc-plugin-base vlc-plugin-video-output ffmpeg"}
       - {aur: xwayland-satellite, apt: xwayland-satellite}
     recipes:
-      - brave
       - dolphin
-      - fsearch
       - google-chrome
-      - mission-center
       - noctalia
       - noctalia-scope-oom-policy
       - noctalia-watchdog-cron
-      - obsidian
-      - rebuild-vlc-git     # only acts where the vlc-git AUR build is installed
 
   # niri itself and the programs its config.kdl launches. On the other machines
   # these were installed by hand (INSTALLATION.md, "First-time niri setup"); the
@@ -240,6 +261,12 @@ groups:
       - alarm-cron
       - transcriber-worker-compose-cron
 
+  # A PC on the home network that uses the home server (the BOSGAME mini PC).
+  home-server-client:
+    recipes:
+      # Dolphin Places entry for the server's network share (home network only).
+      - homeserver-share
+
   # Running AS a VM guest (GNOME Boxes / SPICE / virt-manager).
   vm-guest:
     recipes:
@@ -249,3 +276,48 @@ groups:
     files:
       # SPICE clipboard bridge; niri's config only starts it on the guest.
       - .local/bin/clipboard-bridge.sh
+
+  # The laptop (installed by ~/Documents/repos/laptop-local, which also sets up the
+  # lid, suspend and hibernation): what Noctalia's battery widget and its power
+  # menu talk to. Brightness needs nothing: Noctalia writes /sys/class/backlight.
+  laptop:
+    packages:
+      # Battery level, charging state, keyboard backlight.
+      - upower
+    recipes:
+      - power-profiles-daemon
+
+  # The interview VM (built by ~/Documents/interviewvm): .NET SDKs side by side, an
+  # editor that is there before Rider is, databases as containers, small tools.
+  # Rider itself is not installed: ~/Documents/install-rider.sh does it on demand.
+  interview:
+    packages:
+      - jq
+      - ripgrep
+      - tree
+      - httpie
+      - {arch: fd, apt: fd-find}
+      # Interview tasks arrive as archives of every kind.
+      - {arch: "7zip unrar", apt: "p7zip-full unrar"}
+      # The real Compose, next to podman-compose: it reads compose files the way the
+      # task's author tested them. It talks to Podman's socket (podman-socket recipe).
+      - {arch: docker-compose, apt: docker-compose-v2}
+      # Readable on a shared screen; emoji and symbols do not show as boxes.
+      - {arch: "ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji", apt: "fonts-jetbrains-mono fonts-noto fonts-noto-color-emoji"}
+      # certutil: lets `dotnet dev-certs https --trust` reach Chrome's certificate store.
+      - {arch: nss, apt: libnss3-tools}
+      # Database client. (A package here, not the dbeaver recipe: that one is in dev.)
+      - {arch: dbeaver}
+      # The editor that is ready from the first second. Rider comes on demand.
+      - {aur: visual-studio-code-bin, apt: code}
+    recipes:
+      - dotnet-install-sdks
+      - dotnet-interview-tools      # needs the SDKs
+      - vscode-csharp
+      - podman-socket
+      - interview-container-images
+    files:
+      # The folder is listed too, so that chezmoi leaves ~/Documents itself alone on
+      # every other profile (it would otherwise manage the folder for this one file).
+      - Documents
+      - Documents/install-rider.sh

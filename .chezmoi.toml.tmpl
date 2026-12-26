@@ -1,4 +1,4 @@
-{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "full" "guest" "server") -}}
+{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "full" "guest" "server" "interview" "laptop") -}}
 
 {{ if eq $profile "server" -}}
 # The server mounts several folders of the home directory from /data, one mount

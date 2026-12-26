@@ -46,6 +46,11 @@ chmod +x /usr/local/bin/pcmanfm'
     # Mask only GVFS services that cause D-state hangs (not udisks2 — portal needs it)
     systemctl --user mask gvfs-daemon.service gvfs-metadata.service || true
 
+    # No KWallet outside Plasma: kwalletd6 hangs here, and Dolphin then never asks
+    # for the password of a network share (smb://, sftp://) and times out instead.
+    # With the wallet off it asks by itself and remembers for the session.
+    kwriteconfig6 --file kwalletrc --group Wallet --key Enabled false
+
     # Start Dolphin daemon (registers FileManager1 D-Bus name)
     dolphin --daemon &
 

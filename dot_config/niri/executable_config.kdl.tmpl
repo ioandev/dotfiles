@@ -1,3 +1,5 @@
+{{- /* A VM guest is any profile that enables the vm-guest group (guest, interview). */ -}}
+{{- $vmGuest := has "vm-guest" (index .profiles .profile) -}}
 input {
     keyboard {
         xkb {
@@ -83,15 +85,20 @@ spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
 // hypridle (idle daemon: screen-off / lock / suspend) — only auto-enable it on
 // real machines. Guest VMs skip it; run_once_disable-hypridle-if-enabled.sh.tmpl
 // is a backstop that offers to disable it if it's ever found enabled on a guest.
-{{ if ne .profile "guest" }}
+{{ if not $vmGuest }}
 spawn-at-startup "systemctl" "--user" "enable" "--now" "hypridle"
 {{ end }}
 spawn-at-startup "systemctl" "--user" "enable" "--now" "kde-baloo.service"
 spawn-at-startup "dolphin" "--daemon"
 spawn-at-startup "swww-daemon"
+// Night light: not in the interview VM. It has no location source there (no
+// geoclue), so gammastep opened an error box at every start, and the host's own
+// night light already tints the VM's window.
 //spawn-at-startup "sh" "-c" "sleep 5 && /home/nordic/.config/niri/scripts/setup-workspaces.sh"
+{{ if ne .profile "interview" -}}
 spawn-at-startup "gammastep-indicator" "-b" "1.0:0.4" "-t" "6500:3500"
-{{ if eq .profile "guest" }}
+{{ end -}}
+{{ if $vmGuest }}
 // SPICE clipboard sync (VM guest). vdagent works the X11 side (satellite display);
 // GDK_BACKEND must override the global "wayland" or its GTK init can't open the display.
 spawn-at-startup "env" "GDK_BACKEND=x11" "spice-vdagent"
@@ -125,7 +132,13 @@ environment {
 prefer-no-csd
 
 hotkey-overlay {
+{{ if eq .profile "interview" -}}
+    // A new VM is made for every interview, so every start is a first start:
+    // no page of hotkeys over the desktop each time. Mod+Shift+/ still shows it.
+    skip-at-startup
+{{ else -}}
 //    skip-at-startup
+{{ end -}}
 }
 
 //screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
@@ -182,6 +195,7 @@ window-rule {
 
 window-rule {
     match app-id="jetbrains-studio"
+    match app-id="jetbrains-rider"
     default-column-width {}
 }
 
@@ -201,7 +215,7 @@ binds {
     Mod+Q { spawn "/home/nordic/.config/niri/scripts/close-confirmation.sh"; }
     Mod+N { spawn "/home/nordic/.config/niri/scripts/rename-workspace.sh"; }
     //Mod+Insert { spawn "/home/nordic/.config/niri/scripts/focus-today-and-or-toggle-today-dashboard.sh"; }
-{{ if ne .profile "guest" }}
+{{ if not $vmGuest }}
     // Escape from VM guest (Boxes inhibits shortcuts while focused): fires despite
     // the grab, and moving focus off the Boxes window ends the grab itself.
     Mod+Insert allow-inhibiting=false { focus-column-left; }
@@ -357,7 +371,7 @@ binds {
     // Use this when a fullscreen app blocks your keybinds.
     // It disables any active keyboard shortcut inhibitor, restoring control.
     //MOD+DELETE                          allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
-{{ if ne .profile "guest" }}
+{{ if not $vmGuest }}
     // Escape from VM guest: focus screen 1 + next workspace; if already on its
     // workspace 2, jump back to workspace 1 and focus virt-manager.
     Mod+Delete allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh"; }
