@@ -16,7 +16,9 @@
 #   - when the shell disappears, waits 5 s. If nothing else started a shell in that time
 #     (noctalia-dev.sh swaps) and niri is still up (not a logout), it respawns that same binary
 #     through `niri msg action spawn`. That puts it in a normal app-niri-noctalia-*.scope with
-#     niri's environment, the same as spawn-at-startup does
+#     niri's environment, the same as spawn-at-startup does. While the session is locked niri
+#     drops such requests without an error, so then it starts it as a user service, with the
+#     environment the dead shell had
 #   - if logind says the session is locked, or the state can't be read, runs
 #     `noctalia msg session lock`. niri keeps LockedHint, keeps the session locked after the lock
 #     client dies, and accepts a new client in place of the dead one
@@ -50,6 +52,7 @@ LOG="$STATE_DIR/noctalia-watchdog.log"
 PENDING="$STATE_DIR/noctalia-watchdog.pending"   # notification text waiting for an unlock
 BIN_FILE="$STATE_DIR/noctalia-watchdog.bin"      # binary of the last shell seen running
 PAUSE="$XDG_RUNTIME_DIR/noctalia-watchdog.pause"
+ENV_FILE="$XDG_RUNTIME_DIR/noctalia-watchdog.env"   # environment of the last shell seen running
 NOCTALIA_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/noctalia/noctalia.log"
 
 [ -d "$XDG_RUNTIME_DIR" ] || exit 0   # not logged in at all
@@ -137,6 +140,7 @@ track() {
         SHELL_BIN=$exe
         echo "$exe" > "$BIN_FILE"
     fi
+    (umask 077; cat "/proc/$pid/environ" > "$ENV_FILE.new") 2>/dev/null && [ -s "$ENV_FILE.new" ] && mv -f "$ENV_FILE.new" "$ENV_FILE"
     log "following noctalia pid $pid ($exe, $SHELL_SCOPE)"
 }
 
@@ -165,6 +169,21 @@ death_cause() {   # $1 = epoch when the shell was last seen alive
     fi
 }
 
+start_bin() {   # $1 = binary
+    local env=()
+    session_locked
+    if [ $? -ne 1 ] && [ -s "$ENV_FILE" ]; then
+        log "session is locked, where niri ignores spawn requests; starting $1 as a user service"
+        mapfile -d '' -t env < "$ENV_FILE"
+        systemd-run --user --quiet --collect --unit="noctalia-shell-$RANDOM" \
+            -p OOMPolicy=continue -p KillMode=process \
+            -- /usr/bin/env -i "${env[@]}" "$1" 9>&-
+        return
+    fi
+    log "respawning $1 through niri"
+    timeout 5 niri msg action spawn -- "$1" 9>&-
+}
+
 RELOCKED=""
 
 restart_shell() {   # $1 = how many restarts in a row already
@@ -173,9 +192,8 @@ restart_shell() {   # $1 = how many restarts in a row already
     bin=$(pick_bin "$1")
     # The new instance starts its own log; keep the dead one's.
     cp -f "$NOCTALIA_LOG" "$STATE_DIR/noctalia-before-restart.log" 2>/dev/null
-    log "respawning $bin through niri"
-    if ! timeout 5 niri msg action spawn -- "$bin" 9>&-; then
-        log "niri msg action spawn failed"
+    if ! start_bin "$bin"; then
+        log "could not start $bin"
         return 1
     fi
     for (( i = 0; i < 30; i++ )); do

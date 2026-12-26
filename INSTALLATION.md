@@ -108,14 +108,18 @@ Noctalia itself **is** scripted — `recipes/noctalia.sh` does the whole thing:
   `ioandev/community-plugins` on `ioan-next`, and fast-forwards them on later runs.
 - Symlinks the dev plugins (`cpu-bars`) into `~/.local/share/noctalia-dev-plugins/`, which is the
   `devlocal` plugin source declared under `[plugins]` in `settings.toml`.
-- Installs build deps and builds/installs Noctalia to `/usr/local`.
+- Installs build deps, builds Noctalia and installs it to `~/.local/opt/noctalia-calm`, with the link
+  `~/.local/bin/noctalia`. Whatever is in `/usr/local` stays as the fallback (a machine without one gets a
+  second copy there).
+- Starts it, and enables `noctalia-guard.service`, which goes back to the fallback if the new one crashes,
+  freezes, or eats memory or CPU. By hand: `noctalia-switch old | new | status`.
 - Removes the v4 packages (`noctalia-shell`, `noctalia-qs`).
 
-It **skips the build** if the `noctalia` on `$PATH` is already built from the branch's current commit, or comes
-from a package (e.g. the AUR `noctalia-git`), which a `/usr/local` build would shadow. Force with
-`NOCTALIA_FORCE_BUILD=1`. chezmoi runs a recipe again only when its file changes: after pushing to `ioan`, run
-`~/.local/share/chezmoi/recipes/noctalia.sh` on the other machines. Look before
-December 2026: `NOCTALIA_BRANCH=ioan-dev NOCTALIA_PLUGINS_BRANCH=ioan` plus the older `settings.toml.tmpl`.
+It **skips the build** if that copy is already built from the branch's current commit, or if Noctalia comes
+from a package. Force with `NOCTALIA_FORCE_BUILD=1`. chezmoi runs a recipe again only when its file changes:
+after pushing to `ioan`, run `~/.local/share/chezmoi/recipes/noctalia.sh` on the other machines. The look
+before December 2026: `noctalia-switch old` where 5.0 was installed before; it uses
+`~/.local/share/noctalia-switch/settings-5.0.toml`.
 
 Both forks push over the `github-ioandev` SSH alias from `~/.ssh/config`; without that alias the script
 clones over HTTPS, which is read-only until you re-point `origin`.

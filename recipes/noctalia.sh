@@ -114,6 +114,13 @@ for plugin in "${DEV_PLUGINS[@]}"; do
     fi
 done
 
+# cpu-bars as Noctalia 5.0 needs it, for the fallback (see noctalia-switch).
+if git -C "$PLUGINS_REPO" rev-parse -q --verify origin/ioan:cpu-bars >/dev/null; then
+    rm -rf "$DEV_PLUGIN_DIR-5.0"
+    mkdir -p "$DEV_PLUGIN_DIR-5.0"
+    git -C "$PLUGINS_REPO" archive origin/ioan cpu-bars | tar -x -C "$DEV_PLUGIN_DIR-5.0"
+fi
+
 # ---------------------------------------------------------------- storage key
 
 # Encrypts clipboard and notification history where settings.toml says key_source = "file"
@@ -129,22 +136,22 @@ fi
 clone_or_update "$REPO" "noctalia" "https://github.com/noctalia-dev/noctalia.git" "$BRANCH"
 want="$(git -C "$REPO" rev-parse --short=12 HEAD)"
 
-# Leave a packaged v5 (e.g. the AUR noctalia-git) alone: `just install` lands in
-# /usr/local/bin and would shadow it with a build that then drifts silently. An earlier
-# build of the fork is replaced as soon as the branch has moved on.
-if [ "${NOCTALIA_FORCE_BUILD:-0}" != "1" ] && command -v noctalia >/dev/null 2>&1; then
-    bin="$(command -v noctalia)"
-    have="$(noctalia --version 2>&1 | head -1)"
-    if pacman -Qqo "$bin" >/dev/null 2>&1; then
-        echo "Noctalia comes from a package here ($have, $bin); skipping build."
+# It lives in a directory of its own. What was in /usr/local stays as the fallback that
+# noctalia-switch and noctalia-guard.service go back to.
+ROOT="$HOME/.local/opt/noctalia-calm"
+FALLBACK=/usr/local/bin/noctalia
+
+if [ "${NOCTALIA_FORCE_BUILD:-0}" != "1" ]; then
+    if pacman -Qqo /usr/bin/noctalia >/dev/null 2>&1; then
+        echo "Noctalia comes from a package here; skipping build."
         echo "Re-run with NOCTALIA_FORCE_BUILD=1 to build the fork from source anyway."
         exit 0
     fi
+    have="$("$ROOT/bin/noctalia" --version 2>&1 | head -1 || true)"
     if [[ "$have" == *"$want"* && "$have" != *dirty* ]]; then
-        echo "Noctalia is up to date ($have) at $bin; skipping build."
+        echo "Noctalia is up to date ($have); skipping build."
         exit 0
     fi
-    echo "Noctalia here is $have; building $want."
 fi
 
 # ---------------------------------------------------------------- build deps
@@ -182,8 +189,41 @@ just configure release
 meson configure build-release -Dwerror=false -Db_lto=false
 nice -n 19 meson compile -C build-release -j "$jobs" noctalia noctalia-pam-helper
 
-echo "Installing Noctalia to /usr/local..."
-sudo "$(command -v just)" install release
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+# Earlier versions of this recipe installed with sudo, which left a log only root can write.
+rm -f build-release/meson-logs/install-log.txt
+DESTDIR="$stage" meson install --no-rebuild -C build-release >/dev/null
 
-echo "Noctalia $(/usr/local/bin/noctalia --version 2>&1 | head -1) installed. It runs from the next login on,"
-echo "or right away with: pkill -x noctalia; niri msg action spawn -- /usr/local/bin/noctalia"
+if [ ! -x "$FALLBACK" ]; then
+    echo "Nothing older here: installing this build to /usr/local as the fallback..."
+    sudo "$(command -v just)" install release >/dev/null
+fi
+
+echo "Installing Noctalia to $ROOT..."
+mkdir -p "$ROOT/bin" "$ROOT/share/noctalia"
+rm -rf "$ROOT/share/noctalia/assets.new"
+cp -r "$stage/usr/local/share/noctalia/assets" "$ROOT/share/noctalia/assets.new"
+rm -rf "$ROOT/share/noctalia/assets"
+mv "$ROOT/share/noctalia/assets.new" "$ROOT/share/noctalia/assets"
+# The helper that checks the password has to sit beside the binary. Renamed into place, so a
+# shell that is running keeps its own copy.
+for f in bin/noctalia-pam-helper bin/noctalia; do
+    from="$stage/usr/local/$f"
+    [ -e "$from" ] || from="$stage/usr/local/libexec/noctalia/${f##*/}"
+    install -m755 "$from" "$ROOT/$f.new"
+    mv -f "$ROOT/$f.new" "$ROOT/$f"
+done
+"$ROOT/bin/noctalia" --version
+
+systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user enable -q noctalia-guard.service 2>/dev/null || true
+if pgrep -u "$UID" -x niri >/dev/null 2>&1; then
+    # Goes back by itself if the new build does not come up.
+    "$HOME/.local/bin/noctalia-switch" new ||
+        echo "warning: still on the previous Noctalia; try 'noctalia-switch new' later (not while locked)" >&2
+else
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "$ROOT/bin/noctalia" "$HOME/.local/bin/noctalia"
+    echo "The next login starts it."
+fi

@@ -1,0 +1,10 @@
+[Unit]
+Description=Goes back to the installed Noctalia if the new one breaks
+
+[Service]
+ExecStart=%h/.local/bin/noctalia-switch guard
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
