@@ -23,6 +23,7 @@ OLD=/usr/local/bin/noctalia
 LINK=$HOME/.local/bin/noctalia
 ST=$HOME/.local/state/noctalia
 S=$ST/settings.toml
+REBUILD="~/.local/share/chezmoi/recipes/noctalia.sh"
 FALLBACK=$HOME/.local/share/noctalia-switch/settings-5.0.toml   # the look of 5.0, from chezmoi
 LOG=$HOME/.local/state/noctalia-guard.log
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$UID}
@@ -145,7 +146,8 @@ old)
   rm -f "$PAUSE"; log "switched to the installed version" ;;
 status)
   p=$(shell_pid) && echo "running: $(exe_of "$p") (pid $p, up $(ps -o etime= -p "$p" | tr -d ' '), $(( $(ps -o rss= -p "$p") / 1024 )) MiB)" || echo "no shell running"
-  [ -L "$LINK" ] && echo "at login: new" || echo "at login: old"
+  [ "$(readlink "$LINK")" = "$NEW" ] && echo "at login: new" || echo "at login: old"
+  "$NEW" --version >/dev/null 2>&1 || echo "the current version does not load; rebuild it with $REBUILD"
   echo "guard: $(systemctl --user is-active noctalia-guard.service)"
   tail -n 5 "$LOG" 2>/dev/null ;;
 guard)
@@ -167,6 +169,13 @@ guard)
     notify-send -u critical -a "Noctalia guard" "Went back to the previous Noctalia" "$1. Log: $LOG"
     exit 0
   }
+  loads() { timeout 10 "$NEW" --version >/dev/null 2>&1; }
+  needs_rebuild() {
+    log "the current version no longer loads: $(ldd "$NEW" 2>/dev/null | awk '/not found/ {print $1}' | paste -sd' '). It keeps running until the next login; rebuild it with $REBUILD"
+    # Key bindings run `noctalia msg ...`: let the fallback's program talk to the running shell.
+    ln -sfn "$OLD" "$LINK"
+    notify-send -u critical -a "Noctalia guard" "Noctalia needs a rebuild" "A system upgrade replaced a library it uses. It keeps working until you log out. Run: $REBUILD"
+  }
   pid=; silent=0; tick=0; cpu0=0
   hz=$(getconf CLK_TCK)
   while :; do
@@ -187,7 +196,15 @@ guard)
       revert "the new version (pid $pid) died"
     fi
     tick=$((tick + 1))
-    (( tick % 5 )) || { if answers "$NEW"; then silent=0; else silent=$((silent + 1)); log "no answer ($silent)"; fi; }
+    if (( tick % 5 == 0 )); then
+      # Ask with either program. A system upgrade can take away a library the current one was
+      # built with: the shell that is already running does not mind, only new starts fail.
+      if answers "$NEW" || answers "$OLD"; then silent=0; else silent=$((silent + 1)); log "no answer ($silent)"; fi
+      if [ "$(readlink "$LINK")" = "$NEW" ] && ! loads; then
+        sleep 60 # the upgrade may still be at it
+        loads || needs_rebuild
+      fi
+    fi
     (( silent >= 6 )) && revert "the new version stopped answering"
     if (( tick % 30 == 0 )); then
       rss=$(ps -o rss= -p "$pid") || continue
