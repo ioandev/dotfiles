@@ -231,8 +231,9 @@ binds {
     //Mod+L     { focus-column-right; }
 
 {{ if not $vmGuest }}
-    // Lock the screen. Not in a VM guest: no key should lock a guest.
-    Mod+L { spawn "noctalia" "msg" "session" "lock"; }
+    // Lock the screen. Not in a VM guest: no key should lock a guest. On the host it
+    // fires even while a VM window has grabbed the keyboard.
+    Mod+L allow-inhibiting=false { spawn "noctalia" "msg" "session" "lock"; }
 {{ end }}
 
     Mod+Ctrl+Left  { move-column-left; }
