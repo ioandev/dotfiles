@@ -19,6 +19,11 @@ else
     sudo apt install -y power-profiles-daemon
 fi
 
-sudo systemctl enable --now power-profiles-daemon.service
+sudo systemctl enable power-profiles-daemon.service
+# Started without waiting for it. The unit is ordered after multi-user.target,
+# and when this recipe runs from a first-boot setup, that target may still be
+# waiting for this very script: "enable --now" then never returns. (It hung a
+# laptop install for an hour, 26 December 2026.)
+sudo systemctl start --no-block power-profiles-daemon.service
 
 echo "power-profiles-daemon installation complete!"
