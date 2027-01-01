@@ -26,7 +26,7 @@
 # and file in ONE group only.
 
 profiles:
-  full:  [core, node, dev, desktop-base, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos, home-server-client]
+  full:  [core, node, dev, desktop-base, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos, home-server-client, reading]
   guest: [core, node, dev, desktop-base, desktop, vm-guest]
   # The unattended home server (BOSGAME mini PC, installed by ~/Documents/repos/server-local).
   server: [core, niri-session, desktop-base, desktop, server-tools]
@@ -38,7 +38,7 @@ profiles:
   # PC, screen sharing for calls, and what a battery needs. Not what is tied to the
   # main PC's hardware or its checkouts (virtualization, hardware, usb-devices,
   # audio, gaming, android-dev, local-ai, host-repos).
-  laptop: [core, node, dev, niri-session, desktop-base, desktop, streaming, home-server-client, laptop]
+  laptop: [core, node, dev, niri-session, desktop-base, desktop, streaming, home-server-client, laptop, reading]
 
 groups:
   # Shell tools and system basics wanted everywhere.
@@ -266,6 +266,19 @@ groups:
     recipes:
       # Dolphin Places entry for the server's network share (home network only).
       - homeserver-share
+
+  # Ioan's Foliate, the e-book reader: only on the machines that books are read on,
+  # the main PC and the laptop. Listed last, so that a failed build holds up nothing.
+  reading:
+    packages:
+      # What it runs on. gst-plugins-good has the audio output for its background sounds.
+      - {arch: "gjs webkitgtk-6.0 libadwaita gst-plugins-good"}
+      # Lets it hyphenate English books.
+      - {arch: hyphen-en}
+      # What builds it.
+      - {arch: "meson ninja gettext pkgconf desktop-file-utils"}
+    recipes:
+      - ioans-foliate
 
   # Running AS a VM guest (GNOME Boxes / SPICE / virt-manager).
   vm-guest:

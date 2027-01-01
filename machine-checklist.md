@@ -1,6 +1,6 @@
 # Machine checklist
 
-Generated 2026-12-26 from `.chezmoidata/machine.yaml`. ✅ = chezmoi installs / runs it on that profile; empty = not on that profile. Package names for: **arch**.
+Generated 2027-01-01 from `.chezmoidata/machine.yaml`. ✅ = chezmoi installs / runs it on that profile; empty = not on that profile. Package names for: **arch**.
 
 Rows are in the order machine-setup works: first the recipes that run before packages, then packages, then recipes, then group-only files.
 
@@ -72,6 +72,16 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | streaming | package | xdg-desktop-portal | ✅ |  |  | ✅ |  |
 | streaming | package | xdg-desktop-portal-gnome | ✅ |  |  | ✅ |  |
 | gaming | package | steam | ✅ |  |  |  |  |
+| reading | package | gjs | ✅ |  |  | ✅ |  |
+| reading | package | webkitgtk-6.0 | ✅ |  |  | ✅ |  |
+| reading | package | libadwaita | ✅ |  |  | ✅ |  |
+| reading | package | gst-plugins-good | ✅ |  |  | ✅ |  |
+| reading | package | hyphen-en | ✅ |  |  | ✅ |  |
+| reading | package | meson | ✅ |  |  | ✅ |  |
+| reading | package | ninja | ✅ |  |  | ✅ |  |
+| reading | package | gettext | ✅ |  |  | ✅ |  |
+| reading | package | pkgconf | ✅ |  |  | ✅ |  |
+| reading | package | desktop-file-utils | ✅ |  |  | ✅ |  |
 | interview | package | jq |  |  | ✅ |  |  |
 | interview | package | ripgrep |  |  | ✅ |  |  |
 | interview | package | tree |  |  | ✅ |  |  |
@@ -142,6 +152,7 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | host-repos | recipe | `alarm-cron` | ✅ |  |  |  |  |
 | host-repos | recipe | `transcriber-worker-compose-cron` — Keep this machine running as the "tower" transcriber worker against production. | ✅ |  |  |  |  |
 | home-server-client | recipe | `homeserver-share` — The home server's network share as an entry in Dolphin's Places: | ✅ |  |  | ✅ |  |
+| reading | recipe | `ioans-foliate` — Ioan's Foliate - the e-book reader, built from the personal fork (github.com/ioandev/folia | ✅ |  |  | ✅ |  |
 | interview | recipe | `dotnet-install-sdks` — Why not the distro packages (the dotnet-sdk recipe): the Manjaro repos stop at |  |  | ✅ |  |  |
 | interview | recipe | `dotnet-interview-tools` — What a .NET task reaches for in its first minutes, made ready ahead of time: |  |  | ✅ |  |  |
 | interview | recipe | `vscode-csharp` — VS Code extensions for C#: the language server and debugger, and a client for |  |  | ✅ |  |  |

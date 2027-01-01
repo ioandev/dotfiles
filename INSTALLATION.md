@@ -67,7 +67,7 @@ Omit `--promptChoice` to be asked interactively (the plain command in [step 2](#
 | SPICE clipboard stack (`recipes/spice-guest-tools.sh`) | — | installed |
 | niri `spice-vdagent` autostart (`dot_config/niri/…config.kdl.tmpl`) | — | yes |
 | hypridle | left as-is | disabled (`recipes/disable-hypridle-if-enabled.sh`) |
-| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos`, `home-server-client` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
+| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos`, `home-server-client`, `reading` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
 
 The desktop comes in two groups: `desktop-base` is the Noctalia shell and what the niri session needs around it (screenshots, keyring, polkit agent, Dolphin, Chrome); `desktop` is the everyday apps on top.
 
@@ -78,7 +78,7 @@ The desktop comes in two groups: `desktop-base` is the Noctalia shell and what t
 - VS Code with the C# extension (`recipes/vscode-csharp.sh`); Rider is not installed, `~/Documents/install-rider.sh` does that on demand.
 - Podman's Docker-compatible socket with `DOCKER_HOST` set (`recipes/podman-socket.sh`), `docker-compose`, and the SQL Server, Postgres and Redis images pulled ahead (`recipes/interview-container-images.sh`).
 
-**`laptop`** is a physical machine like `full`, without what is tied to the main PC: it has `core`, `node`, `dev`, `niri-session`, `desktop-base`, `desktop`, `streaming` (screen sharing for calls) and `home-server-client`, plus its own `laptop` group:
+**`laptop`** is a physical machine like `full`, without what is tied to the main PC: it has `core`, `node`, `dev`, `niri-session`, `desktop-base`, `desktop`, `streaming` (screen sharing for calls), `home-server-client` and `reading` (Ioan's Foliate), plus its own `laptop` group:
 
 - `upower`, for Noctalia's battery widget and the keyboard backlight.
 - `power-profiles-daemon`, switched on (`recipes/power-profiles-daemon.sh`), for the power profiles in Noctalia's menu.
@@ -108,6 +108,16 @@ chezmoi apply
 ```
 
 Preview what a switch would touch before committing to it with `chezmoi diff`.
+
+### Ioan's Foliate
+
+The e-book reader is on `full` and `laptop` only (the `reading` group). `recipes/ioans-foliate.sh` clones
+`ioandev/foliate` on its `ioans-foliate` branch to `/repos/foliate` if `/repos` exists, else to
+`~/Documents/repos/foliate`, builds it, and installs it for the user in `~/.local`, without sudo. An existing
+checkout is fast-forwarded; local work in it is kept.
+
+chezmoi runs a recipe again only when its file changes. After pushing to the fork, run
+`~/.local/share/chezmoi/recipes/ioans-foliate.sh` on the other machines.
 
 ## 3. First-time niri setup
 
