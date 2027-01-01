@@ -68,7 +68,7 @@ recipe_row() {   # recipe_row <group> <type> <recipe>
 {
     echo "# Machine checklist"
     echo ""
-    echo "Generated $(date +%F) from \`.chezmoidata/machine.yaml\`. ✅ = chezmoi installs / runs it on that profile; empty = not on that profile. Package names for: **$pm**."
+    echo "Generated $(date +%F) from \`.chezmoidata/machine.yaml\`. ✅ = chezmoi installs / runs it on that profile; empty = not on that profile. The \`extras\` column is what no machine gets by itself (\`./install-extra.sh\`). Package names for: **$pm**."
     echo ""
     echo "Rows are in the order machine-setup works: first the recipes that run before packages, then packages, then recipes, then group-only files."
     echo ""

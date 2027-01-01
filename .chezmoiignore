@@ -25,6 +25,9 @@ start-vm.sh
 vm-manjaro-kde-2.xml
 configure-timeshift.sh
 check-packages.sh
+install-extra.sh
+install-extra-custom.sh
+extras-to-install.md
 machine-checklist.sh
 machine-checklist*.md
 # Run by run_onchange_after_machine-setup.sh.tmpl straight from the source dir.

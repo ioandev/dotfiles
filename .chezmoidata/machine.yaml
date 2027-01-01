@@ -26,7 +26,7 @@
 # and file in ONE group only.
 
 profiles:
-  full:  [core, node, dev, desktop-base, desktop, virtualization, hardware, usb-devices, audio, streaming, gaming, android-dev, local-ai, host-repos, home-server-client, reading]
+  full:  [core, node, dev, desktop-base, desktop, virtualization, hardware, streaming, host-repos, home-server-client, reading]
   guest: [core, node, dev, desktop-base, desktop, vm-guest]
   # The unattended home server (BOSGAME mini PC, installed by ~/Documents/repos/server-local).
   server: [core, niri-session, desktop-base, desktop, server-tools]
@@ -36,9 +36,14 @@ profiles:
   # The laptop (installed by ~/Documents/repos/laptop-local): a development machine
   # away from the desk. The desktop, the everyday apps and the toolchains of the main
   # PC, screen sharing for calls, and what a battery needs. Not what is tied to the
-  # main PC's hardware or its checkouts (virtualization, hardware, usb-devices,
-  # audio, gaming, android-dev, local-ai, host-repos).
+  # main PC's hardware or its checkouts (virtualization, hardware, host-repos).
   laptop: [core, node, dev, niri-session, desktop-base, desktop, streaming, home-server-client, laptop, reading]
+  # No machine uses this profile, and chezmoi init does not offer it: it is the list of
+  # apps that are installed by hand, when wanted, with ./install-extra.sh.
+  extras: [android-file-transfer, android-studio, anki, ansible, arduino-ide, audacity, brave,
+    cloudflared, coolercontrol, dbeaver, discord, dotnet-sdk, easyeffects, filezilla,
+    freefilesync, fsearch, gnubg, java21, lefthook, obs-studio, ollama, powershell, rocm,
+    steam, stress-ng, valkey, ventoy, yt-dlp]
 
 groups:
   # Shell tools and system basics wanted everywhere.
@@ -52,7 +57,6 @@ groups:
       - unzip
       - yq
       - zellij
-      - yt-dlp
       - {arch: github-cli, apt: gh}
       - {arch: "python python-pip", apt: "python3 python3-pip"}
       # A real /usr/bin/docker shim that calls podman. An `alias docker=podman` only
@@ -76,13 +80,10 @@ groups:
   # Toolchains, CLIs and libraries for development.
   dev:
     packages:
-      - ansible
       - clang
       - maven
-      - stress-ng
       - {arch: go, apt: golang-go}
       - {arch: apache, apt: apache2-utils}        # for ab / htpasswd
-      - {arch: valkey, apt: redis-tools}          # for redis-cli (valkey replaced redis in Arch)
       - {arch: "openssl pkgconf", apt: "libssl-dev pkg-config"}
       # Build deps of the gitoke app (libsoup 3, webkit2gtk 4.1).
       - {arch: "libsoup3 webkit2gtk-4.1 pkgconf", apt: "libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev pkg-config"}
@@ -98,23 +99,14 @@ groups:
       # the worker silently software-encodes (measured 2.4x slower on the VM, whose
       # virtio-gpu proxies VA-API to the host's Radeon).
       - {arch: libva-utils, apt: vainfo}
-      # GNU Backgammon: the engine behind /repos/jev's backgammon coach, driven
-      # headless via `gnubg -t`.
-      - {aur: gnubg, apt: gnubg}
       - {aur: visual-studio-code-bin, apt: code}
     recipes:
-      - cloudflared
-      - dbeaver
-      - dotnet-sdk
       - email
-      - java21
-      - lefthook            # needs npm: the node group comes before this one in every profile
-      - powershell
       - rust
       - trivy
 
   # Node.js through nvm, with Yarn. A group of its own so that a profile can have
-  # it without the rest of dev. List it before dev (lefthook there needs npm).
+  # it without the rest of dev.
   node:
     recipes:
       - nvm-node-yarn
@@ -122,9 +114,7 @@ groups:
   # Everyday GUI apps.
   desktop:
     packages:
-      - anki
       - filelight
-      - filezilla
       - gimp
       - gnome-clocks
       - gparted
@@ -132,8 +122,6 @@ groups:
       - xournalpp
       - {arch: "vlc ffmpeg gst-libav gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly x264 x265", apt: "vlc vlc-plugin-base vlc-plugin-video-output ffmpeg"}
     recipes:
-      - brave
-      - fsearch
       - mission-center
       - obsidian
       - rebuild-vlc-git     # only acts where the vlc-git AUR build is installed
@@ -198,40 +186,13 @@ groups:
   # Tied to the physical box: sensors, fans, printer, swap sized for its RAM.
   hardware:
     recipes:
-      - coolercontrol
       - lm-sensors
       - printer
       - zram-swap
 
-  # Things that need real USB ports: serial boards, USB sticks, the phone.
-  usb-devices:
-    packages:
-      # Provides aft-mtp-mount, the FUSE backend behind ~/.local/bin/mount-s22
-      # (gvfs-mtp only serves mtp:// URIs to GIO apps, so FreeFileSync and anything
-      # else using plain POSIX paths cannot see the phone through it).
-      - android-file-transfer
-      # -bin: the source AUR build compiles against wxWidgets for minutes. No apt
-      # package upstream; on Debian grab the tarball from freefilesync.org.
-      - {aur: freefilesync-bin}
-    recipes:
-      - arduino-ide
-      - ventoy
-    files:
-      - .local/bin/ventoygui
-      - .local/bin/mount-s22
-
-  audio:
-    packages:
-      - {arch: "easyeffects lsp-plugins calf", apt: "easyeffects lsp-plugins calf-plugins"}
-    recipes:
-      - audacity
-    files:
-      - .local/share/applications/audacity.desktop
-
-  # Screen recording / sharing and voice chat.
+  # Screen sharing.
   streaming:
     packages:
-      - obs-studio
       # Screencast portal. Note the dolphin recipe removes xdg-desktop-portal-gnome
       # (it hangs outside a GNOME session); the gnome-dark-theme recipe, which runs
       # later, puts it back on machines with this group.
@@ -240,23 +201,7 @@ groups:
       - xdg-desktop-portal
       - xdg-desktop-portal-gnome
     recipes:
-      - discord
       - gnome-dark-theme
-
-  gaming:
-    packages:
-      - steam
-
-  android-dev:
-    recipes:
-      - android-studio
-
-  # Local LLM runtime and AMD GPU compute.
-  local-ai:
-    recipes:
-      - ollama
-      - ollama-compose-cron
-      - rocm
 
   # Crons that point at ~/Documents/repos checkouts, which only exist on the main host.
   host-repos:
@@ -337,3 +282,191 @@ groups:
       # every other profile (it would otherwise manage the folder for this one file).
       - Documents
       - Documents/install-rider.sh
+
+  # --- Extras ------------------------------------------------------------------
+  # Apps no machine gets by itself, one group per app. Install one with
+  # ./install-extra.sh <group>, or tick them in a list with ./install-extra-custom.sh
+  # (topic and about are for that list). Keep them in the extras profile only; to have one
+  # everywhere on a machine type, add its group to that profile.
+
+  android-file-transfer:
+    topic: Hardware and devices
+    about: phone over USB, with the mount-s22 command
+    packages:
+      # Provides aft-mtp-mount, the FUSE backend behind ~/.local/bin/mount-s22
+      # (gvfs-mtp only serves mtp:// URIs to GIO apps, so FreeFileSync and anything
+      # else using plain POSIX paths cannot see the phone through it).
+      - android-file-transfer
+    files:
+      - .local/bin/mount-s22
+
+  android-studio:
+    topic: Development
+    about: Android apps
+    recipes:
+      - android-studio
+
+  anki:
+    topic: Everyday apps
+    about: flashcards
+    packages:
+      - anki
+
+  ansible:
+    topic: Development
+    about: sets up servers from playbooks
+    packages:
+      - ansible
+
+  arduino-ide:
+    topic: Development
+    about: programs Arduino boards
+    recipes:
+      - arduino-ide
+
+  audacity:
+    topic: Sound
+    about: audio editor
+    recipes:
+      - audacity
+    files:
+      - .local/share/applications/audacity.desktop
+
+  brave:
+    topic: Everyday apps
+    about: browser
+    recipes:
+      - brave
+
+  cloudflared:
+    topic: Development
+    about: Cloudflare tunnels
+    recipes:
+      - cloudflared
+
+  coolercontrol:
+    topic: Hardware and devices
+    about: fan control
+    recipes:
+      - coolercontrol
+
+  dbeaver:
+    topic: Development
+    about: database client
+    recipes:
+      - dbeaver
+
+  discord:
+    topic: Calls and recording
+    about: voice and text chat
+    recipes:
+      - discord
+
+  dotnet-sdk:
+    topic: Development
+    about: ".NET"
+    recipes:
+      - dotnet-sdk
+
+  easyeffects:
+    topic: Sound
+    about: sound effects, with its plugins
+    packages:
+      - {arch: "easyeffects lsp-plugins calf", apt: "easyeffects lsp-plugins calf-plugins"}
+
+  filezilla:
+    topic: Everyday apps
+    about: FTP client
+    packages:
+      - filezilla
+
+  freefilesync:
+    topic: Everyday apps
+    about: folder sync
+    packages:
+      # -bin: the source AUR build compiles against wxWidgets for minutes. No apt
+      # package upstream; on Debian grab the tarball from freefilesync.org.
+      - {aur: freefilesync-bin}
+
+  fsearch:
+    topic: Everyday apps
+    about: file search
+    recipes:
+      - fsearch
+
+  gnubg:
+    topic: Games
+    about: "GNU Backgammon, the engine of jev's backgammon coach"
+    packages:
+      # GNU Backgammon: the engine behind /repos/jev's backgammon coach, driven
+      # headless via `gnubg -t`.
+      - {aur: gnubg, apt: gnubg}
+
+  java21:
+    topic: Development
+    about: Java 21
+    recipes:
+      - java21
+
+  lefthook:
+    topic: Development
+    about: git hooks (needs npm)
+    recipes:
+      - lefthook            # needs npm (the node group)
+
+  obs-studio:
+    topic: Calls and recording
+    about: screen recording and streaming
+    packages:
+      - obs-studio
+
+  ollama:
+    topic: AI and graphics card
+    about: local AI models
+    recipes:
+      - ollama
+      - ollama-compose-cron
+
+  powershell:
+    topic: Development
+    about: "Microsoft's shell"
+    recipes:
+      - powershell
+
+  rocm:
+    topic: AI and graphics card
+    about: computing on an AMD graphics card
+    recipes:
+      - rocm
+
+  steam:
+    topic: Games
+    about: games
+    packages:
+      - steam
+
+  stress-ng:
+    topic: Terminal tools
+    about: load testing
+    packages:
+      - stress-ng
+
+  valkey:
+    topic: Terminal tools
+    about: for redis-cli
+    packages:
+      - {arch: valkey, apt: redis-tools}          # for redis-cli (valkey replaced redis in Arch)
+
+  ventoy:
+    topic: Hardware and devices
+    about: bootable USB sticks
+    recipes:
+      - ventoy
+    files:
+      - .local/bin/ventoygui
+
+  yt-dlp:
+    topic: Terminal tools
+    about: downloads videos
+    packages:
+      - yt-dlp

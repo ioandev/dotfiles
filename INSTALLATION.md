@@ -67,7 +67,7 @@ Omit `--promptChoice` to be asked interactively (the plain command in [step 2](#
 | SPICE clipboard stack (`recipes/spice-guest-tools.sh`) | — | installed |
 | niri `spice-vdagent` autostart (`dot_config/niri/…config.kdl.tmpl`) | — | yes |
 | hypridle | left as-is | disabled (`recipes/disable-hypridle-if-enabled.sh`) |
-| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `usb-devices`, `audio`, `streaming`, `gaming`, `android-dev`, `local-ai`, `host-repos`, `home-server-client`, `reading` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
+| Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `streaming`, `host-repos`, `home-server-client`, `reading` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
 
 The desktop comes in two groups: `desktop-base` is the Noctalia shell and what the niri session needs around it (screenshots, keyring, polkit agent, Dolphin, Chrome); `desktop` is the everyday apps on top.
 
@@ -108,6 +108,22 @@ chezmoi apply
 ```
 
 Preview what a switch would touch before committing to it with `chezmoi diff`.
+
+### Extras
+
+Apps that no machine gets by itself: they are in the `extras` profile of `machine.yaml`, which no machine
+uses. Run these from the source directory:
+
+```bash
+./install-extra.sh              # list them, and which are installed here
+./install-extra.sh anki steam   # install these
+```
+
+Or pick them from a list: `./install-extra-custom.sh` writes `extras-to-install.md` with a box per app that
+is not installed here. Tick some, `- [x]`, and run it again: it installs those and removes the file.
+
+Both install the packages, run the recipes and put the files in place. Taking an app off a profile does
+not uninstall it where it already is.
 
 ### Ioan's Foliate
 
