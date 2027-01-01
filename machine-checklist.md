@@ -29,6 +29,7 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | dev | package | libva-utils |  | ✅ | ✅ |  | ✅ |  |
 | dev | package (AUR) | python312 |  | ✅ | ✅ |  | ✅ |  |
 | dev | package (AUR) | visual-studio-code-bin |  | ✅ | ✅ |  | ✅ |  |
+| desktop-base | package | alacritty |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | grim |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | slurp |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | swappy |  | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -114,6 +115,7 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | core | recipe | `podman-registries` |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | core | recipe | `tailscale` — tunnel |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | core | recipe | `ufw` — firewall: drop unsolicited inbound traffic (LAN + public IPv6), allow everything outbound. |  | ✅ | ✅ | ✅ | ✅ | ✅ |
+| core | recipe | `zram-swap` — Compressed swap in RAM (zram), set up at every boot by systemd's zram-generator. The size |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | core | recipe | `enable-server20-autocommit` — Enable the server-20 auto-commit units (timer every 5 min + commit at shutdown/logout) whe |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | core | recipe | `claude-code` — Claude Code, the native build: installs ~/.local/bin/claude, which keeps itself |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | node | recipe | `nvm-node-yarn` |  | ✅ | ✅ | ✅ | ✅ |  |
@@ -130,7 +132,6 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | desktop | recipe | `rebuild-vlc-git` |  | ✅ | ✅ |  | ✅ | ✅ |
 | hardware | recipe | `lm-sensors` |  | ✅ |  |  |  |  |
 | hardware | recipe | `printer` |  | ✅ |  |  |  |  |
-| hardware | recipe | `zram-swap` — Swapping to compressed RAM is far faster than swapping to disk and needs no partition or s |  | ✅ |  |  |  |  |
 | streaming | recipe | `gnome-dark-theme` |  | ✅ |  |  | ✅ |  |
 | host-repos | recipe | `alarm-cron` |  | ✅ |  |  |  |  |
 | host-repos | recipe | `transcriber-worker-compose-cron` — Keep this machine running as the "tower" transcriber worker against production. |  | ✅ |  |  |  |  |

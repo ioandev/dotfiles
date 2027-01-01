@@ -73,6 +73,8 @@ groups:
       - podman-registries
       - tailscale
       - ufw
+      # Compressed swap. The size per machine is in swap.yaml, next to this file.
+      - zram-swap
       # Enables the server-20 auto-commit units; does nothing where /repos/server-20 is absent.
       - enable-server20-autocommit
       - claude-code
@@ -131,6 +133,8 @@ groups:
   # from desktop so that a profile can have the session without the apps.
   desktop-base:
     packages:
+      # The terminal: Mod+Return in niri's config.
+      - alacritty
       # Screenshots: region select, capture, annotate, copy.
       - grim
       - slurp
@@ -183,12 +187,11 @@ groups:
       # Opens each VM's window in a virt-manager process of its own.
       - .local/bin/vm-console
 
-  # Tied to the physical box: sensors, fans, printer, swap sized for its RAM.
+  # Tied to the physical box: sensors, printer.
   hardware:
     recipes:
       - lm-sensors
       - printer
-      - zram-swap
 
   # Screen sharing.
   streaming:

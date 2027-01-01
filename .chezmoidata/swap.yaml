@@ -1,0 +1,15 @@
+# How much compressed swap (zram) each machine gets, in GB, by machine profile.
+#
+# zram is swap inside the memory: pages are compressed to about a third to a half, so 8 GB
+# of swap costs 3 to 4 GB of memory when it is full, and nothing while it is empty.
+#
+# Change a number and run `chezmoi apply` on that machine; recipes/zram-swap.sh does the
+# rest. It changes the size at once where that is safe, otherwise at the next start.
+#
+# The laptop's hibernation file is something else: /swapfile, made by its installer.
+swap_gb:
+  full: 16        # the main PC
+  server: 8       # the home server
+  laptop: 8
+  guest: 4        # VMs
+  interview: 4    # VMs

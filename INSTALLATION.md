@@ -109,6 +109,12 @@ chezmoi apply
 
 Preview what a switch would touch before committing to it with `chezmoi diff`.
 
+### Swap
+
+Every machine gets compressed swap in memory (zram). The sizes are in `.chezmoidata/swap.yaml`, one per
+profile: change a number, then `chezmoi apply` on that machine. The laptop's hibernation file is separate;
+its installer makes it.
+
 ### Extras
 
 Apps that no machine gets by itself: they are in the `extras` profile of `machine.yaml`, which no machine
@@ -199,7 +205,7 @@ Then:
 If this machine is a VM guest (GNOME Boxes / SPICE) — i.e. you picked the `guest` profile at init:
 
 ```bash
-sudo pacman -S niri kitty        # kitty or terminal you want
+sudo pacman -S niri alacritty    # the terminal Mod+Return opens
 ```
 
 The clipboard stack (spice-vdagent, xwayland-satellite, wl-clipboard, xclip, clipnotify + the `spice-vdagentd` service) is installed automatically by `recipes/spice-guest-tools.sh` (`vm-guest` group) — it only runs on the `guest` profile. The niri config (guest profile) autostarts `spice-vdagent` and `clipboard-bridge.sh`, giving clipboard sync in both directions.
