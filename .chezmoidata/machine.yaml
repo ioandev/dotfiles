@@ -133,7 +133,8 @@ groups:
   # from desktop so that a profile can have the session without the apps.
   desktop-base:
     packages:
-      # The terminal: Mod+Return in niri's config.
+      # Terminals: kitty is the one Mod+Return opens in niri's config.
+      - kitty
       - alacritty
       # Screenshots: region select, capture, annotate, copy.
       - grim
@@ -161,7 +162,6 @@ groups:
   niri-session:
     packages:
       - niri
-      - kitty
       - gammastep
       - hypridle
       - hyprlock

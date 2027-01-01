@@ -223,7 +223,7 @@ Then:
 If this machine is a VM guest (GNOME Boxes / SPICE) — i.e. you picked the `guest` profile at init:
 
 ```bash
-sudo pacman -S niri alacritty    # the terminal Mod+Return opens
+sudo pacman -S niri kitty        # kitty is the terminal Mod+Return opens
 ```
 
 The clipboard stack (spice-vdagent, xwayland-satellite, wl-clipboard, xclip, clipnotify + the `spice-vdagentd` service) is installed automatically by `recipes/spice-guest-tools.sh` (`vm-guest` group) — it only runs on the `guest` profile. The niri config (guest profile) autostarts `spice-vdagent` and `clipboard-bridge.sh`, giving clipboard sync in both directions.

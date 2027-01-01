@@ -29,6 +29,7 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | dev | package | libva-utils |  | ✅ | ✅ |  | ✅ |  |
 | dev | package (AUR) | python312 |  | ✅ | ✅ |  | ✅ |  |
 | dev | package (AUR) | visual-studio-code-bin |  | ✅ | ✅ |  | ✅ |  |
+| desktop-base | package | kitty |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | alacritty |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | grim |  | ✅ | ✅ | ✅ | ✅ | ✅ |
 | desktop-base | package | slurp |  | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -94,7 +95,6 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | interview | package (AUR) | visual-studio-code-bin |  |  |  | ✅ |  |  |
 | laptop | package | upower |  |  |  |  | ✅ |  |
 | niri-session | package | niri |  |  |  | ✅ | ✅ | ✅ |
-| niri-session | package | kitty |  |  |  | ✅ | ✅ | ✅ |
 | niri-session | package | gammastep |  |  |  | ✅ | ✅ | ✅ |
 | niri-session | package | hypridle |  |  |  | ✅ | ✅ | ✅ |
 | niri-session | package | hyprlock |  |  |  | ✅ | ✅ | ✅ |
