@@ -40,7 +40,7 @@ recipe_done() {
     [[ -f "$file" ]] || return 1
     h=$(sha256sum < "$file" | cut -d' ' -f1)
     if [[ -d "$state" ]]; then
-        [[ -f "$state/$1" && "$(<"$state/$1")" == "$h" ]]
+        [[ -f "$state/$1" && $(cut -d' ' -f1 "$state/$1") == "$h" ]]
     else
         grep -qxF "$h" <<<"$ran"
     fi

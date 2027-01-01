@@ -66,6 +66,7 @@ Omit `--promptChoice` to be asked interactively (the plain command in [step 2](#
 | Noctalia color scheme (`.chezmoitemplates/noctalia-settings.toml`; only on a new machine) | Ayu (v5 builtin) | Ember Red (custom palette) |
 | SPICE clipboard stack (`recipes/spice-guest-tools.sh`) | — | installed |
 | niri `spice-vdagent` autostart (`dot_config/niri/…config.kdl.tmpl`) | — | yes |
+| The "VMs" workspace and the **+** in Noctalia's VM card ([below](#virtual-machines)) | yes | — |
 | hypridle | left as-is | disabled (`recipes/disable-hypridle-if-enabled.sh`) |
 | Package/script groups (`.chezmoidata/machine.yaml`) | `core`, `node`, `dev`, `desktop-base`, `desktop` + `virtualization`, `hardware`, `streaming`, `host-repos`, `home-server-client`, `reading` | `core`, `node`, `dev`, `desktop-base`, `desktop`, `vm-guest` |
 
@@ -87,7 +88,7 @@ The lid, suspend and hibernation are not in the dotfiles: `~/Documents/repos/lap
 
 ### What gets installed, and adding a machine type
 
-`.chezmoidata/machine.yaml` is the one place that decides it. A **profile** is a list of **groups**; a group has `packages` (installed together), `recipes` (scripts in `recipes/` for anything needing more than a package) and `files`. There are no `run_once_` scripts: one script, `run_onchange_after_machine-setup.sh.tmpl`, installs the packages and runs the recipes of the profile's groups. A recipe runs once, and again only when its file changes (the hash of its last successful run is kept in `~/.local/state/chezmoi-recipes/<name>`). Files of groups a profile doesn't enable are ignored through a generated block in `.chezmoiignore`.
+`.chezmoidata/machine.yaml` is the one place that decides it. A **profile** is a list of **groups**; a group has `packages` (installed together), `recipes` (scripts in `recipes/` for anything needing more than a package) and `files`. There are no `run_once_` scripts: one script, `run_onchange_after_machine-setup.sh.tmpl`, installs the packages and runs the recipes of the profile's groups. A recipe runs once, and again only when its file changes, or for Noctalia when its branch has moved (the hash of its last successful run is kept in `~/.local/state/chezmoi-recipes/<name>`). Files of groups a profile doesn't enable are ignored through a generated block in `.chezmoiignore`.
 
 - **Add an app:** add its package name to a group in `machine.yaml`. Only if it needs extra steps, write `recipes/<app>.sh` and list `<app>` under that group's `recipes:`.
 - **Add a machine type:** add a line under `profiles:` naming the groups it wants, and add the name to the `promptChoiceOnce` list in `.chezmoi.toml.tmpl`.
@@ -168,13 +169,30 @@ Noctalia itself **is** scripted — `recipes/noctalia.sh` does the whole thing:
 - Removes the v4 packages (`noctalia-shell`, `noctalia-qs`).
 
 It **skips the build** if that copy is already built from the branch's current commit, or if Noctalia comes
-from a package. Force with `NOCTALIA_FORCE_BUILD=1`. chezmoi runs a recipe again only when its file changes:
-after pushing to `ioan`, run `~/.local/share/chezmoi/recipes/noctalia.sh` on the other machines. The look
-before December 2026: `noctalia-switch old` where 5.0 was installed before; it uses
+from a package. Force with `NOCTALIA_FORCE_BUILD=1`. After a push to `ioan`, `chezmoi update` on the other
+machines builds it again: the setup script looks up that branch on GitHub (`FOLLOWS` in
+`run_onchange_after_machine-setup.sh.tmpl`) and runs the recipe when it has moved. Without a network it
+leaves things as they are. The look before December 2026: `noctalia-switch old` where 5.0 was installed before; it uses
 `~/.local/share/noctalia-switch/settings-5.0.toml`.
 
 Both forks push over the `github-ioandev` SSH alias from `~/.ssh/config`; without that alias the script
 clones over HTTPS, which is read-only until you re-point `origin`.
+
+### Virtual machines
+
+Only with the `virtualization` group (profile `full`):
+
+- The first workspace is called **VMs** and is for virtual machines. A VM window always opens there; any
+  other app opened there goes to the second workspace. A window you move there yourself stays, and so do
+  floating ones, such as password prompts. This takes a named workspace and a window rule in niri's config,
+  and `~/.config/niri/scripts/vm-workspace.py`, which niri starts.
+- **+** at the end of Noctalia's VM card lists the VMs without a window. It starts the one you pick and opens
+  it with `~/.local/bin/vm-console`. Grey means they are all open. It comes from `vm_opener` under
+  `[widget.vms]`, and is not there on machines without `vm-console`.
+- <kbd>Win</kbd>+<kbd>Delete</kbd> goes between the host and the VM used last, <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd>
+  to a VM by number, oldest first, and <kbd>Alt</kbd>+<kbd>0</kbd> back.
+
+### The session packages
 
 What each is for (all referenced by `~/.config/niri/config.kdl`):
 

@@ -225,6 +225,7 @@ show_all_outputs = true
 show_window_title = true
 title_pattern = "^(?:Press .*? pointer[.] )?(?:Interview VM: )?(.*?) on QEMU/KVM"
 type = "taskbar"
+vm_opener = "vm-console"
 window_title_max_width = 110
 
 [widget.volume]
