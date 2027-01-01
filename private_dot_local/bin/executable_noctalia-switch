@@ -169,14 +169,18 @@ guard)
     notify-send -u critical -a "Noctalia guard" "Went back to the previous Noctalia" "$1. Log: $LOG"
     exit 0
   }
-  loads() { timeout 10 "$NEW" --version >/dev/null 2>&1; }
+  # Running out of time says something about the machine, not about the binary.
+  loads() { timeout 10 "$NEW" --version >/dev/null 2>&1; local rc=$?; [ "$rc" = 0 ] || [ "$rc" = 124 ]; }
+  # More than twice as much to do as there are threads: everything is slow then, and nothing the
+  # shell does or fails to do can be held against it.
+  overloaded() { awk -v n="$(nproc)" '{exit !($1 > 2 * n)}' /proc/loadavg; }
   needs_rebuild() {
     log "the current version no longer loads: $(ldd "$NEW" 2>/dev/null | awk '/not found/ {print $1}' | paste -sd' '). It keeps running until the next login; rebuild it with $REBUILD"
     # Key bindings run `noctalia msg ...`: let the fallback's program talk to the running shell.
     ln -sfn "$OLD" "$LINK"
     notify-send -u critical -a "Noctalia guard" "Noctalia needs a rebuild" "A system upgrade replaced a library it uses. It keeps working until you log out. Run: $REBUILD"
   }
-  pid=; silent=0; tick=0; cpu0=0
+  pid=; silent=0; tick=0; cpu0=0; since=0
   hz=$(getconf CLK_TCK)
   while :; do
     sleep 1
@@ -185,7 +189,7 @@ guard)
     niri_env || { pid=; continue; }
     if [ -z "$pid" ]; then
       if p=$(shell_pid) && [ "$(exe_of "$p")" = "$NEW" ]; then
-        pid=$p; silent=0; tick=0; cpu0=$(awk '{print $14+$15}' "/proc/$p/stat"); save_env "$p"; log "watching pid $pid"
+        pid=$p; silent=0; tick=0; since=$EPOCHSECONDS; cpu0=$(awk '{print $14+$15}' "/proc/$p/stat"); save_env "$p"; log "watching pid $pid"
       elif [ "$(ps -o etimes= -p "$NIRI_PID")" -gt 90 ]; then revert "the new version did not start"; fi
       continue
     fi
@@ -199,7 +203,7 @@ guard)
     if (( tick % 5 == 0 )); then
       # Ask with either program. A system upgrade can take away a library the current one was
       # built with: the shell that is already running does not mind, only new starts fail.
-      if answers "$NEW" || answers "$OLD"; then silent=0; else silent=$((silent + 1)); log "no answer ($silent)"; fi
+      if answers "$NEW" || answers "$OLD"; then silent=0; elif ! overloaded; then silent=$((silent + 1)); log "no answer ($silent)"; fi
       if [ "$(readlink "$LINK")" = "$NEW" ] && ! loads; then
         sleep 60 # the upgrade may still be at it
         loads || needs_rebuild
@@ -210,10 +214,12 @@ guard)
       rss=$(ps -o rss= -p "$pid") || continue
       (( rss > MAX_RSS_KB )) && revert "the new version was using $((rss / 1024)) MiB of memory"
     fi
-    if (( tick % 120 == 0 )); then
+    # By the clock, not by counting rounds: on a busy machine 120 rounds can take many minutes.
+    if (( EPOCHSECONDS - since >= 120 )); then
       cpu=$(awk '{print $14+$15}' "/proc/$pid/stat" 2>/dev/null) || continue
-      (( (cpu - cpu0) / hz >= 96 )) && revert "the new version kept a CPU core busy for two minutes"
-      cpu0=$cpu
+      (( (cpu - cpu0) * 100 / hz / (EPOCHSECONDS - since) >= 80 )) && ! overloaded &&
+        revert "the new version kept a CPU core busy for two minutes"
+      cpu0=$cpu; since=$EPOCHSECONDS
     fi
   done ;;
 *) sed -n '2,9p' "$0"; exit 2 ;;

@@ -11,6 +11,7 @@ shared part as it is. Kept from the machine, where it has them:
   bar.default.background, background_opacity    the bar_color widget writes the first
   bar.default.size, scale                       the size slider (only from the card layout on)
   the bar_color widget    only some builds have it
+  widget.*.title_names    names given to windows and VMs in the taskbar
 
 To share another setting: change the shared file. To keep one per machine: add it below.
 */ -}}
@@ -38,6 +39,11 @@ To share another setting: change the shared file. To keep one per machine: add i
 {{-         if eq . "bar_size" }}{{ $start = append $start "bar_color" }}{{ end -}}
 {{-       end -}}
 {{-       $_ := set $newBar "start" $start -}}
+{{-     end -}}
+{{-   end -}}
+{{-   range $name, $widget := dig "widget" dict $live -}}
+{{-     if and (hasKey $widget "title_names") (hasKey $new.widget $name) -}}
+{{-       $_ := set (index $new.widget $name) "title_names" $widget.title_names -}}
 {{-     end -}}
 {{-   end -}}
 {{- /* The speed slider stores 1.1 as 1.1000000163912773. */ -}}
