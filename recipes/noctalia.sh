@@ -142,7 +142,8 @@ ROOT="$HOME/.local/opt/noctalia-calm"
 FALLBACK=/usr/local/bin/noctalia
 
 if [ "${NOCTALIA_FORCE_BUILD:-0}" != "1" ]; then
-    if pacman -Qqo /usr/bin/noctalia >/dev/null 2>&1; then
+    # Where the fork was built once, it is what runs: a package beside it does not stop updates.
+    if [ ! -x "$ROOT/bin/noctalia" ] && pacman -Qqo /usr/bin/noctalia >/dev/null 2>&1; then
         echo "Noctalia comes from a package here; skipping build."
         echo "Re-run with NOCTALIA_FORCE_BUILD=1 to build the fork from source anyway."
         exit 0
@@ -156,20 +157,26 @@ fi
 
 # ---------------------------------------------------------------- build deps
 
-echo "Installing Noctalia v5 build dependencies..."
-sudo pacman -S --noconfirm --needed \
-    meson gcc just git \
-    wayland wayland-protocols \
-    libglvnd freetype2 fontconfig \
-    cairo pango harfbuzz \
-    libxkbcommon glib2 \
-    sdbus-cpp libpipewire wireplumber polkit \
-    pam curl libwebp libjxl libsndfile librsvg \
-    libsecret libsodium libical \
-    libqalculate libxml2 \
-    md4c tomlplusplus \
-    nlohmann-json stb \
+DEPS=(
+    meson gcc just git
+    wayland wayland-protocols
+    libglvnd freetype2 fontconfig
+    cairo pango harfbuzz
+    libxkbcommon glib2
+    sdbus-cpp libpipewire wireplumber polkit
+    pam curl libwebp libjxl libsndfile librsvg
+    libsecret libsodium libical
+    libqalculate libxml2
+    md4c tomlplusplus
+    nlohmann-json stb
     jemalloc
+)
+# Only what is missing, so that a rebuild with nothing to install needs no sudo.
+mapfile -t DEPS < <(pacman -T "${DEPS[@]}" || true)
+if (( ${#DEPS[@]} )); then
+    echo "Installing Noctalia v5 build dependencies: ${DEPS[*]}"
+    sudo pacman -S --noconfirm --needed "${DEPS[@]}"
+fi
 
 # ---------------------------------------------------------------- build + install
 

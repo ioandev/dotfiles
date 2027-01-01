@@ -1,6 +1,9 @@
 [preferred]
 default=gtk
 org.freedesktop.impl.portal.FileChooser=kde
+{{- /* Only the streaming group installs xdg-desktop-portal-gnome; recipes/dolphin.sh removes it. */ -}}
+{{- if has "streaming" (index .profiles .profile) }}
 org.freedesktop.impl.portal.ScreenCast=gnome
 org.freedesktop.impl.portal.RemoteDesktop=gnome
 org.freedesktop.impl.portal.Screenshot=gnome
+{{- end }}
