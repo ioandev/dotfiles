@@ -163,6 +163,7 @@ Rows are in the order machine-setup works: first the recipes that run before pac
 | vm-guest | recipe | `mask-spice-vdagent-user-service` — Guest VMs must launch spice-vdagent exactly once. Two things try to: |  | ✅ | ✅ |  |  |
 | vm-guest | recipe | `disable-hypridle-if-enabled` — Guest VMs shouldn't run hypridle (idle daemon → screen-off / lock / suspend). |  | ✅ | ✅ |  |  |
 | virtualization | file | `~/.config/niri/scripts/vm-workspace-toggle.sh` | ✅ |  |  |  |  |
+| virtualization | file | `~/.local/bin/vm-console` | ✅ |  |  |  |  |
 | usb-devices | file | `~/.local/bin/ventoygui` | ✅ |  |  |  |  |
 | usb-devices | file | `~/.local/bin/mount-s22` | ✅ |  |  |  |  |
 | audio | file | `~/.local/share/applications/audacity.desktop` | ✅ |  |  |  |  |

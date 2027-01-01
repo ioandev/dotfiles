@@ -1,0 +1,54 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+Noctalia's settings: the shared part is .chezmoitemplates/noctalia-settings.toml, and what
+belongs to one machine stays as that machine has it. A machine without the file gets the
+shared part as it is. Kept from the machine, where it has them:
+
+  theme                   colour scheme
+  wallpaper               folder and pictures, per monitor
+  lockscreen_widgets      positions, per monitor
+  plugins.source          where the plugins are on that machine
+  bar.default.background, background_opacity    the bar_color widget writes the first
+  bar.default.size, scale                       the size slider (only from the card layout on)
+  the bar_color widget    only some builds have it
+
+To share another setting: change the shared file. To keep one per machine: add it below.
+*/ -}}
+{{- $shared := includeTemplate "noctalia-settings.toml" . -}}
+{{- if not (trim .chezmoi.stdin) -}}
+{{-   $shared -}}
+{{- else -}}
+{{-   $live := fromToml .chezmoi.stdin -}}
+{{-   $new := fromToml $shared -}}
+{{-   range list "theme" "wallpaper" "lockscreen_widgets" -}}
+{{-     if hasKey $live . }}{{ $_ := set $new . (index $live .) }}{{ end -}}
+{{-   end -}}
+{{-   $source := dig "plugins" "source" "" $live -}}
+{{-   if $source }}{{ $_ := set $new.plugins "source" $source }}{{ end -}}
+{{-   $liveBar := dig "bar" "default" dict $live -}}
+{{-   $newBar := $new.bar.default -}}
+{{-   if hasKey $liveBar "cards" -}}
+{{-     range list "background" "background_opacity" "size" "scale" -}}
+{{-       if hasKey $liveBar . }}{{ $_ := set $newBar . (index $liveBar .) }}{{ end -}}
+{{-     end -}}
+{{-     if and (has "bar_color" (dig "start" list $liveBar)) (not (has "bar_color" $newBar.start)) -}}
+{{-       $start := list -}}
+{{-       range $newBar.start -}}
+{{-         $start = append $start . -}}
+{{-         if eq . "bar_size" }}{{ $start = append $start "bar_color" }}{{ end -}}
+{{-       end -}}
+{{-       $_ := set $newBar "start" $start -}}
+{{-     end -}}
+{{-   end -}}
+{{- /* The speed slider stores 1.1 as 1.1000000163912773. */ -}}
+{{-   $speed := dig "shell" "animation" "speed" 0.0 $live -}}
+{{-   if eq (round $speed 3) (round $new.shell.animation.speed 3) -}}
+{{-     $_ := set $new.shell.animation "speed" $speed -}}
+{{-   end -}}
+{{- /* Same settings: leave the file as Noctalia wrote it, whatever the order and layout. */ -}}
+{{-   if eq (toJson $live) (toJson $new) -}}
+{{-     .chezmoi.stdin -}}
+{{-   else -}}
+{{-     toToml $new -}}
+{{-   end -}}
+{{- end -}}

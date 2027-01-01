@@ -16,8 +16,9 @@ input {
 
     mouse {
         accel-profile "flat"
-        accel-speed -0.3
-    }
+{{ if eq .profile "full" }}        accel-speed -0.45 // last known good value: -0.85
+{{ else }}        accel-speed -0.3
+{{ end }}    }
     //focus-follows-mouse max-scroll-amount="0%"
     focus-follows-mouse // Automatically focus windows under the mouse pointer
     //workspace-auto-back-and-forth // Enable workspace back & forth switching
@@ -35,9 +36,12 @@ output "DP-1" {
 }
 
 output "HDMI-A-1" {
-    mode "1920x1080"
+{{ if eq .profile "full" }}    mode "2560x1600"
     position x=720 y=1440
-}
+    scale 1.4
+{{ else }}    mode "1920x1080"
+    position x=720 y=1440
+{{ end }}}
 
 layout {
     gaps 14
@@ -375,10 +379,21 @@ binds {
     // It disables any active keyboard shortcut inhibitor, restoring control.
     //MOD+DELETE                          allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 {{ if not $vmGuest }}
-    // Escape from VM guest: focus screen 1 + next workspace; if already on its
-    // workspace 2, jump back to workspace 1 and focus virt-manager.
+    // Out of a VM, to the host window used last; from the host, back to the VM used last.
     Mod+Delete allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh"; }
-{{ end }}
+{{ if has "virtualization" (index .profiles .profile) }}    // Alt+1..9: VM by number, oldest first. Alt+0: the host window used before the VM.
+    // allow-inhibiting=false: they work from inside a VM too.
+    Alt+1 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "1"; }
+    Alt+2 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "2"; }
+    Alt+3 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "3"; }
+    Alt+4 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "4"; }
+    Alt+5 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "5"; }
+    Alt+6 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "6"; }
+    Alt+7 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "7"; }
+    Alt+8 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "8"; }
+    Alt+9 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "9"; }
+    Alt+0 repeat=false allow-inhibiting=false { spawn "/home/nordic/.config/niri/scripts/vm-workspace-toggle.sh" "0"; }
+{{ end }}{{ end }}
     Mod+Shift+E { quit; }
     Ctrl+Alt+Delete { quit; }
     MOD+SHIFT+P                         { power-off-monitors; } // Turn off screens (useful for OLED or privacy)

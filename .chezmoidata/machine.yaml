@@ -189,8 +189,11 @@ groups:
       - gnome-boxes
       - virt-manager
     files:
-      # The Mod+Delete "escape from the VM" script; its bind is host-only in niri's config.
+      # Mod+Delete and Alt+0..9: between the host and its VMs. The Alt binds are in
+      # niri's config only with this group.
       - .config/niri/scripts/vm-workspace-toggle.sh
+      # Opens each VM's window in a virt-manager process of its own.
+      - .local/bin/vm-console
 
   # Tied to the physical box: sensors, fans, printer, swap sized for its RAM.
   hardware:

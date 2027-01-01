@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+# Open VM windows, each in a virt-manager process of its own.
+#   vm-console               every running VM
+#   vm-console NAME...       these VMs
+#
+# Why not simply open them from virt-manager: it is one process for all its windows,
+# and GTK then loses track of which one holds the keyboard when you go from VM to VM.
+# The VM you come back to gets no shortcuts: Win+F there toggles the host's window.
+# With one process per VM that does not happen. virt-manager finds its running copy
+# over the session bus, so a private bus is what keeps the copies apart.
+
+URI="${VM_CONSOLE_URI:-qemu:///session}"
+
+if (( $# )); then vms=("$@"); else mapfile -t vms < <(virsh -q -c "$URI" list --name | sed '/^$/d'); fi
+(( ${#vms[@]} )) || { echo "No running VMs." >&2; exit 1; }
+
+for vm in "${vms[@]}"; do
+    # Already open in a process of its own: focus-only, a second viewer would throw out the first.
+    if pgrep -u "$UID" -f -- "virt-manager --no-fork --connect $URI --show-domain-console $vm\$" >/dev/null; then
+        echo "$vm: already open"
+        continue
+    fi
+    setsid -f dbus-run-session -- virt-manager --no-fork --connect "$URI" --show-domain-console "$vm" >/dev/null 2>&1 </dev/null
+    echo "$vm: opened"
+done
