@@ -6,8 +6,9 @@
 # `reading` group of .chezmoidata/machine.yaml. It copies the books, notes and progress of
 # the original Foliate the first time it's opened.
 #
-# chezmoi runs this again only when this file changes. To get a newer version after pushing
-# to the fork: ~/.local/share/chezmoi/recipes/ioans-foliate.sh
+# chezmoi runs this again only when this file changes. So after pushing to the fork, put the
+# new commit in WANT below: then every machine gets it with its next `chezmoi update`. Or
+# get it right away on one machine: ~/.local/share/chezmoi/recipes/ioans-foliate.sh
 # To remove it: ninja -C <checkout>/build uninstall
 #
 # Env overrides: FOLIATE_REPO (the checkout), FOLIATE_BRANCH
@@ -15,6 +16,9 @@
 set -e
 
 . /etc/os-release 2>/dev/null || true
+
+# The oldest version that's good enough. It's always the newest one that gets installed.
+WANT=92010afef6176b875951f7204faff6d00701324f
 
 BRANCH="${FOLIATE_BRANCH:-ioans-foliate}"
 PREFIX="$HOME/.local"
@@ -50,6 +54,10 @@ else
     git -C "$REPO" merge --ff-only "origin/$BRANCH" || \
         echo "warning: $REPO has local work on $BRANCH; using it as it is" >&2
     git -C "$REPO" submodule update --init
+fi
+
+if ! git -C "$REPO" merge-base --is-ancestor "$WANT" HEAD 2>/dev/null; then
+    echo "warning: $REPO doesn't have ${WANT:0:7} yet, so this isn't the newest version" >&2
 fi
 
 # ---------------------------------------------------------------- build + install

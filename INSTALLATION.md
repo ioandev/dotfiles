@@ -132,8 +132,9 @@ The e-book reader is on `full` and `laptop` only (the `reading` group). `recipes
 `~/Documents/repos/foliate`, builds it, and installs it for the user in `~/.local`, without sudo. An existing
 checkout is fast-forwarded; local work in it is kept.
 
-chezmoi runs a recipe again only when its file changes. After pushing to the fork, run
-`~/.local/share/chezmoi/recipes/ioans-foliate.sh` on the other machines.
+chezmoi runs a recipe again only when its file changes. After pushing to the fork, put the new commit in `WANT`
+at the top of the recipe and push that: the other machines then get it with `chezmoi update`. Or run
+`~/.local/share/chezmoi/recipes/ioans-foliate.sh` there.
 
 ## 3. First-time niri setup
 
