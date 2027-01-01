@@ -8,9 +8,9 @@
 #   3. recipes             (recipes/<name>.sh, in manifest order)
 #
 # chezmoi re-runs it whenever the resolved manifest or a recipe file changes.
-# Each recipe still runs only once per version of its file: the hash of the last
-# successful run is kept in ~/.local/state/chezmoi-recipes/<name>. Delete that
-# file to make a recipe run again. Preview everything: ./check-packages.sh [profile]
+# Each recipe still runs only once per version of its file, or of the branch it builds
+# (FOLLOWS below): the version of the last successful run is kept in
+# ~/.local/state/chezmoi-recipes/<name>. Delete that file to make a recipe run again. Preview everything: ./check-packages.sh [profile]
 
 set -e
 
@@ -19,6 +19,8 @@ set -e
 export CHEZMOI_SOURCE_DIR={{ .chezmoi.sourceDir | quote }}
 RECIPES="$CHEZMOI_SOURCE_DIR/recipes"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi-recipes"
+{{- if not (hasKey .swap_gb .profile) }}{{ fail (printf "no swap size for profile %q in .chezmoidata/swap.yaml" .profile) }}{{ end }}
+export SWAP_GB={{ index .swap_gb .profile }}     # for recipes/zram-swap.sh
 
 BOOTSTRAP=() RECIPE_LIST=() ARCH=() AUR=() APT=()
 while IFS='|' read -r _ _ kind name; do
@@ -42,6 +44,16 @@ MANIFEST
 {{- end }}
 
 hash_of() { sha256sum < "$1" | cut -d' ' -f1; }
+
+# Recipes that build a branch of a repository also run again when that branch has moved.
+# Without a network the last one that was built counts, so nothing happens then.
+declare -A FOLLOWS=(
+{{- if contains "|recipe|noctalia\n" (includeTemplate "machine-manifest" (dict "data" . "all" false)) }}
+    [noctalia]="{{ output "sh" "-c" "h=$(timeout 8 git ls-remote https://github.com/ioandev/noctalia.git refs/heads/ioan 2>/dev/null | cut -c1-40); [ -n \"$h\" ] || h=$(cut -d' ' -f2 -s \"${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi-recipes/noctalia\" 2>/dev/null); echo \"$h\"" | trim }}"
+{{- end }}
+)
+# What a recipe is now: its file, and the commit it follows if it has one.
+version_of() { echo "$(hash_of "$RECIPES/$1.sh")${FOLLOWS[$1]:+ ${FOLLOWS[$1]}}"; }
 
 # First run on a machine: take over from chezmoi's own run_once bookkeeping, so
 # recipes that already ran as run_once_ scripts (same content) do not run again.
@@ -70,9 +82,12 @@ if [[ ! -d "$STATE" ]]; then
     done
 fi
 
+# The swap size is not in the recipe's file, so a new size would not make it run again.
+grep -qx "zram-size = $((SWAP_GB * 1024))" /etc/systemd/zram-generator.conf 2>/dev/null || rm -f "$STATE/zram-swap"
+
 run_recipe() {
     local name=$1 file="$RECIPES/$1.sh" h
-    h=$(hash_of "$file")
+    h=$(version_of "$name")
     [[ -f "$STATE/$name" && "$(<"$STATE/$name")" == "$h" ]] && return 0
     echo ""
     echo "==> recipe: $name"
