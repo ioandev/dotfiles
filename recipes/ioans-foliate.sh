@@ -18,7 +18,7 @@ set -e
 . /etc/os-release 2>/dev/null || true
 
 # The oldest version that's good enough. It's always the newest one that gets installed.
-WANT=8c1b90f7d5e79fa5effdcdac061dd6b1380c5147
+WANT=2c40acdef22154be664b03796976c9ddfec989e3
 
 BRANCH="${FOLIATE_BRANCH:-ioans-foliate}"
 PREFIX="$HOME/.local"
